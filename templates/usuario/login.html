@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Entrar | Gestor de Vagas</title>
+	<style>
+		:root {
+			--primary: #2563eb;
+			--primary-dark: #1d4ed8;
+			--text: #172033;
+			--muted: #64748b;
+			--background: #f8fafc;
+			--border: #e2e8f0;
+		}
+
+		* { box-sizing: border-box; }
+
+		body {
+			margin: 0;
+			min-height: 100vh;
+			font-family: Arial, sans-serif;
+			color: var(--text);
+			background: var(--background);
+		}
+
+		header {
+			padding: 1.25rem 5%;
+			background: #fff;
+			border-bottom: 1px solid var(--border);
+		}
+
+		.brand {
+			color: var(--primary);
+			font-size: 1.25rem;
+			font-weight: 700;
+			text-decoration: none;
+		}
+
+		main {
+			display: grid;
+			place-items: center;
+			padding: 4rem 1rem;
+		}
+
+		.card {
+			width: min(100%, 28rem);
+			padding: 2rem;
+			background: #fff;
+			border: 1px solid var(--border);
+			border-radius: .75rem;
+			box-shadow: 0 10px 25px rgba(15, 23, 42, .06);
+		}
+
+		h1 { margin: 0 0 .5rem; font-size: 1.75rem; }
+		.subtitle { margin: 0 0 1.5rem; color: var(--muted); }
+
+		form p { margin: 0 0 1rem; }
+		form label { display: block; margin-bottom: .4rem; font-weight: 600; }
+		form input:not([type="hidden"]) {
+			width: 100%;
+			padding: .75rem;
+			border: 1px solid var(--border);
+			border-radius: .4rem;
+			font: inherit;
+		}
+
+		button {
+			width: 100%;
+			margin-top: .5rem;
+			padding: .8rem 1rem;
+			color: #fff;
+			background: var(--primary);
+			border: 0;
+			border-radius: .4rem;
+			font: inherit;
+			font-weight: 700;
+			cursor: pointer;
+		}
+
+		button:hover { background: var(--primary-dark); }
+	</style>
+</head>
+<body>
+	<header>
+		<a class="brand" href="/">Gestor de Vagas</a>
+	</header>
+
+	<main>
+		<section class="card" aria-labelledby="login-title">
+			<h1 id="login-title">Entrar</h1>
+			<p class="subtitle">Acesse sua conta para continuar.</p>
+
+			<form method="POST", action="{% url 'usuario:login' %}">
+				{% csrf_token %}
+				{{ form.as_p }}
+				{% if next %}
+					<input type="hidden" name="next" value="{{ next }}">
+				{% endif %}
+				<button type="submit">Entrar</button>
+			</form>
+		</section>
+	</main>
+</body>
+</html>
