@@ -4,4 +4,5 @@ from django.urls import path, include
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('empresa.urls')), # Redireciona para urls de empresa
+    path('usuario/', include('usuario.urls')), # Redireciona para urls de usuario
 ]
