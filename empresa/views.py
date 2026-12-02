@@ -72,11 +72,19 @@ def cadastrar_empresa(request):
 
 @login_required
 def cadastrar_vaga(request):
+    try:
+        usuario = Usuario.objects.get(user=request.user)
+    except Usuario.DoesNotExist:
+        messages.error(
+            request,
+            "Erro: Perfil de usuário não encontrado."
+        )
+        return redirect("vagas:listar")
 
     if request.method == "POST":
         form = VagaForm(
             request.POST,
-            usuario=request.user
+            usuario=usuario
         )
 
         if form.is_valid():
@@ -90,7 +98,6 @@ def cadastrar_vaga(request):
             return redirect("vagas:listar")
 
     else:
-        usuario = Usuario.objects.get(user=request.user)
         form = VagaForm(usuario=usuario)
 
     return render(
