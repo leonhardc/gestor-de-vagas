@@ -52,26 +52,24 @@
         </div>
         <select id="modalityFilter" class="form-select" aria-label="Filtrar por modalidade">
             <option value="">Todas as modalidades</option>
-            <option value="remoto">Remoto</option>
-            <option value="hibrido">Híbrido</option>
-            <option value="presencial">Presencial</option>
+            {% for valor, nome in modelos_de_trabalho %}
+                <option value="{{ valor }}">{{ nome }}</option>
+            {% endfor %}
         </select>
         <select id="typeFilter" class="form-select" aria-label="Filtrar por contratação">
             <option value="">Todos os contratos</option>
-            <option value="clt">CLT</option>
-            <option value="pj">PJ</option>
-            <option value="estagio">Estágio</option>
-            <option value="freelancer">Freelancer</option>
-            <option value="temporario">Temporário</option>
+            {% for valor, nome in tipos_de_emprego %}
+                <option value="{{ valor }}">{{ nome }}</option>
+            {% endfor %}
         </select>
     </div>
 
     <div class="job-list" id="jobList">
         {% for vaga in vagas %}
         <article class="job-card"
-                 data-search="{{ vaga.titulo|default:''|lower }} {{ vaga.empresa|default:''|lower }}"
-                 data-modality="{{ vaga.modalidade|default:''|lower }}"
-                 data-type="{{ vaga.tipo_contrato|default:''|lower }}">
+                 data-search="{{ vaga.titulo }} {{ vaga.empresa.nome }}"
+                 data-modality="{{ vaga.modelo_de_trabalho|default_if_none:'' }}"
+                 data-type="{{ vaga.tipo_de_emprego|default_if_none:'' }}">
             <div class="job-card-top">
                 <div class="company-logo">
                     {% if vaga.empresa__logo %}
@@ -96,8 +94,8 @@
 
             <div class="job-meta">
                 {% if vaga.localizacao %}<span><i class="bi bi-geo-alt"></i>{{ vaga.localizacao }}</span>{% endif %}
-                {% if vaga.modalidade %}<span><i class="bi bi-laptop"></i>{{ vaga.modalidade }}</span>{% endif %}
-                {% if vaga.tipo_contrato %}<span><i class="bi bi-clock"></i>{{ vaga.tipo_contrato }}</span>{% endif %}
+                {% if vaga.modelo_de_trabalho %}<span><i class="bi bi-laptop"></i>{{ vaga.get_modelo_de_trabalho_display }}</span>{% endif %}
+                {% if vaga.tipo_de_emprego %}<span><i class="bi bi-clock"></i>{{ vaga.get_tipo_de_emprego_display }}</span>{% endif %}
                 {% if vaga.salario %}<span><i class="bi bi-cash-coin"></i>{{ vaga.salario }}</span>{% endif %}
             </div>
 
@@ -154,14 +152,14 @@
 
     function filterJobs() {
         const term = normalize(searchInput.value.trim());
-        const modality = normalize(modalityFilter.value);
-        const type = normalize(typeFilter.value);
+        const modality = modalityFilter.value;
+        const type = typeFilter.value;
         let visible = 0;
 
         jobCards.forEach(card => {
             const matchesTerm = normalize(card.dataset.search).includes(term);
-            const matchesModality = !modality || normalize(card.dataset.modality).includes(modality);
-            const matchesType = !type || normalize(card.dataset.type).includes(type);
+            const matchesModality = !modality || card.dataset.modality === modality;
+            const matchesType = !type || card.dataset.type === type;
             const show = matchesTerm && matchesModality && matchesType;
             card.classList.toggle("d-none", !show);
             if (show) visible++;

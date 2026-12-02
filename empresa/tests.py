@@ -2,8 +2,40 @@ from django.test import TestCase
 from django.contrib.auth.models import User
 from django.urls import reverse
 
+from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
 from .models import Empresa, Vaga
 from usuario.models import Usuario
+
+
+class ListaVagasFiltrosTests(TestCase):
+    def test_filtros_usam_os_valores_e_rotulos_das_vagas(self):
+        user = User.objects.create_user(username="candidato")
+        usuario = Usuario.objects.create(user=user)
+        empresa = Empresa.objects.create(
+            usuario=usuario,
+            nome="Empresa Árvore",
+            cnpj="00.000.000/0001-00",
+            endereco="Rua de teste, 100",
+        )
+        Vaga.objects.create(
+            empresa=empresa,
+            titulo="Desenvolvedor Python",
+            modelo_de_trabalho="hibrido",
+            tipo_de_emprego="freelance",
+        )
+        Vaga.objects.create(empresa=empresa, titulo="Vaga sem detalhes")
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("vagas:listar"))
+        self.assertContains(response, 'data-search="Desenvolvedor Python Empresa Árvore"')
+        self.assertContains(response, 'data-modality="hibrido"')
+        self.assertContains(response, 'data-type="freelance"')
+        self.assertContains(response, 'data-modality=""')
+        self.assertContains(response, 'data-type=""')
+        for valor, nome in modelo_de_trabalho_choices + tipo_de_emprego_choices:
+            self.assertContains(response, f'<option value="{valor}">{nome}</option>', html=True)
+        self.assertContains(response, '<i class="bi bi-laptop"></i>Híbrido', html=True)
+        self.assertContains(response, '<i class="bi bi-clock"></i>Freelance', html=True)
 
 
 class CadastrarVagaViewTests(TestCase):

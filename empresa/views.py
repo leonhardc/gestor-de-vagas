@@ -7,6 +7,7 @@ from .models import Empresa
 from usuario.models import Usuario
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
 
 @login_required
 def lista_vagas(request):
@@ -28,7 +29,11 @@ def lista_vagas(request):
     return render(
         request,
         "vagas/lista_vagas.html",
-        {"vagas": vagas}
+        {
+            "vagas": vagas,
+            "modelos_de_trabalho": modelo_de_trabalho_choices,
+            "tipos_de_emprego": tipo_de_emprego_choices,
+        }
     )
 
 
