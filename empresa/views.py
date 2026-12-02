@@ -43,6 +43,25 @@ def detalhes_vaga(request, pk):
 
 
 @login_required
+def editar_vaga(request, pk):
+    vaga = get_object_or_404(
+        Vaga.objects.select_related("empresa__usuario"),
+        pk=pk,
+        empresa__usuario__user=request.user,
+    )
+    form = VagaForm(
+        request.POST if request.method == "POST" else None,
+        instance=vaga,
+        usuario=vaga.empresa.usuario,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("vagas:detalhes", pk=vaga.pk)
+
+    return render(request, "vagas/editar_vaga.html", {"form": form, "vaga": vaga})
+
+
+@login_required
 def cadastrar_empresa(request):
     
     if request.method == "POST":

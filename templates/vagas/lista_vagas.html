@@ -115,7 +115,10 @@
                         <i class="bi bi-calendar3"></i> Data não informada
                     {% endif %}
                 </span>
-                <a href="{% url 'vagas:detalhes' vaga.pk %}" class="btn btn-outline-primary btn-sm job-action">Ver detalhes <i class="bi bi-arrow-right"></i></a>
+                <div class="job-card-actions">
+                    <a href="{% url 'vagas:editar' vaga.pk %}" class="btn btn-outline-primary btn-sm job-action" aria-label="Editar vaga {{ vaga.titulo }}"><i class="bi bi-pencil"></i> Editar</a>
+                    <a href="{% url 'vagas:detalhes' vaga.pk %}" class="btn btn-outline-primary btn-sm job-action">Ver detalhes <i class="bi bi-arrow-right"></i></a>
+                </div>
             </div>
         </article>
         {% empty %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Editar vaga | VagaFlow{% endblock %}
+{% block breadcrumb %}Editar vaga{% endblock %}
+
+{% block content %}
+<section class="job-detail">
+    <a href="{% url 'vagas:detalhes' vaga.pk %}" class="detail-back">
+        <i class="bi bi-arrow-left"></i> Voltar para detalhes
+    </a>
+
+    <div class="detail-card">
+        <h1>Editar vaga</h1>
+        <form method="post">
+            {% csrf_token %}
+            {% crispy form %}
+            <div class="detail-actions">
+                <button type="submit" class="btn btn-primary-custom">
+                    <i class="bi bi-check-lg"></i> Salvar alterações
+                </button>
+                <a href="{% url 'vagas:detalhes' vaga.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

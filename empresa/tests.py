@@ -110,3 +110,111 @@ class DetalhesVagaViewTests(TestCase):
             f'{reverse("usuario:login")}?next={url}',
             fetch_redirect_response=False,
         )
+
+
+class EditarVagaViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="candidato")
+        usuario = Usuario.objects.create(user=cls.user)
+        cls.empresa = Empresa.objects.create(
+            usuario=usuario,
+            nome="Empresa teste",
+            cnpj="00.000.000/0001-00",
+            endereco="Rua de teste, 100",
+        )
+        cls.outra_empresa = Empresa.objects.create(
+            usuario=usuario,
+            nome="Outra empresa",
+            cnpj="00.000.000/0002-00",
+            endereco="Rua de teste, 200",
+        )
+        cls.vaga = Vaga.objects.create(
+            empresa=cls.empresa,
+            titulo="Desenvolvedor Python",
+            descricao="Descrição original",
+        )
+        outro_user = User.objects.create_user(username="outro")
+        outro_usuario = Usuario.objects.create(user=outro_user)
+        cls.empresa_alheia = Empresa.objects.create(
+            usuario=outro_usuario,
+            nome="Empresa alheia",
+            cnpj="00.000.000/0003-00",
+            endereco="Rua de teste, 300",
+        )
+        cls.outro_user = outro_user
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.url = reverse("vagas:editar", args=[self.vaga.pk])
+
+    def test_links_e_formulario_preenchido(self):
+        for pagina in ("vagas:listar", "vagas:detalhes"):
+            args = [self.vaga.pk] if pagina == "vagas:detalhes" else []
+            self.assertContains(self.client.get(reverse(pagina, args=args)), f'href="{self.url}"')
+
+        response = self.client.get(self.url)
+        self.assertContains(response, "Desenvolvedor Python")
+        self.assertContains(response, "Descrição original")
+        self.assertEqual(response.context["form"].instance.pk, self.vaga.pk)
+        self.assertQuerySetEqual(
+            response.context["form"].fields["empresa"].queryset,
+            [self.empresa, self.outra_empresa],
+            ordered=False,
+        )
+
+    def test_salva_alteracoes_na_vaga_existente(self):
+        response = self.client.post(self.url, {
+            "empresa": self.outra_empresa.pk,
+            "titulo": "Desenvolvedor Django",
+            "descricao": "Descrição atualizada",
+        })
+        self.assertRedirects(response, reverse("vagas:detalhes", args=[self.vaga.pk]))
+        self.vaga.refresh_from_db()
+        self.assertEqual(self.vaga.titulo, "Desenvolvedor Django")
+        self.assertEqual(self.vaga.descricao, "Descrição atualizada")
+        self.assertEqual(self.vaga.empresa, self.outra_empresa)
+        self.assertEqual(Vaga.objects.count(), 1)
+
+    def test_dados_invalidos_nao_sao_salvos(self):
+        response = self.client.post(self.url, {
+            "empresa": self.empresa.pk,
+            "titulo": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "titulo", "Este campo é obrigatório.")
+        self.vaga.refresh_from_db()
+        self.assertEqual(self.vaga.titulo, "Desenvolvedor Python")
+
+    def test_nao_permite_selecionar_empresa_de_outro_usuario(self):
+        response = self.client.post(self.url, {
+            "empresa": self.empresa_alheia.pk,
+            "titulo": "Tentativa de alteração",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("empresa", response.context["form"].errors)
+        self.vaga.refresh_from_db()
+        self.assertEqual(self.vaga.empresa, self.empresa)
+        self.assertEqual(self.vaga.titulo, "Desenvolvedor Python")
+
+    def test_outro_usuario_nao_pode_visualizar_ou_editar(self):
+        self.client.force_login(self.outro_user)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.post(self.url, {
+            "empresa": self.empresa_alheia.pk,
+            "titulo": "Tentativa de alteração",
+        }).status_code, 404)
+        self.vaga.refresh_from_db()
+        self.assertEqual(self.vaga.titulo, "Desenvolvedor Python")
+
+    def test_vaga_inexistente_e_usuario_nao_autenticado(self):
+        self.assertEqual(
+            self.client.get(reverse("vagas:editar", args=[self.vaga.pk + 100])).status_code,
+            404,
+        )
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(self.url),
+            f'{reverse("usuario:login")}?next={self.url}',
+            fetch_redirect_response=False,
+        )

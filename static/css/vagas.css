@@ -89,6 +89,7 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
 .job-meta i, .job-date i { color: #9aa4b7; font-size: 12px; }
 .job-description { max-width: 900px; margin: 0 0 15px; color: #778198; font-size: 11px; line-height: 1.7; }
 .job-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-top: 13px; border-top: 1px solid #f0f2f6; }
+.job-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .job-action { padding: 7px 11px; border-color: #dfe3ff; border-radius: 7px; color: var(--primary); font-size: 10px; font-weight: 700; }
 .job-action:hover { color: #fff; background: var(--primary); border-color: var(--primary); }
 .job-detail { max-width: 900px; }
@@ -103,7 +104,7 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
 .detail-section { margin-top: 28px; }
 .detail-section h2 { margin-bottom: 12px; font-size: 16px; font-weight: 800; }
 .detail-section p { color: #59657b; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
-.detail-actions { padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); }
+.detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); }
 .empty-state, .empty-filter { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 55px 20px; border: 1px dashed #dfe4ef; border-radius: 12px; background: #fff; text-align: center; }
 .empty-icon { width: 55px; height: 55px; display: grid; place-items: center; margin-bottom: 15px; border-radius: 16px; color: var(--primary); background: #eff1ff; font-size: 23px; }
 .empty-state h3 { margin: 0; color: #26334e; font-size: 16px; font-weight: 800; }
@@ -138,6 +139,6 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
     .section-heading { align-items: flex-start; flex-direction: column; }
     .job-card { padding: 17px 15px 14px; }
     .job-card-footer { align-items: flex-start; flex-direction: column; }
-    .job-card-footer .job-action { align-self: flex-end; }
+    .job-card-actions { align-self: flex-end; }
     .detail-card { padding: 20px 16px; }
 }
