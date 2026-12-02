@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect
 from empresa.models import Vaga
 from django.contrib import messages
 from .forms import VagaForm
+from .models import Empresa
 
 def lista_vagas(request):
     vagas = Vaga.objects.all().select_related("empresa")
@@ -33,7 +34,7 @@ def cadastrar_vaga(request):
             return redirect("vagas:lista")
 
     else:
-        form = VagaForm()
+        form = VagaForm(usuario=request.user) # TODO: Modificar isso depois que fizer o sistema de Login
 
     return render(
         request,
