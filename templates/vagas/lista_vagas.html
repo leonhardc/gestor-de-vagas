@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Vagas disponíveis | VagaFlow{% endblock %}
-{% block breadcrumb %}Explorar vagas{% endblock %}
+{% block title %}{% if somente_salvas %}Vagas salvas{% else %}Vagas disponíveis{% endif %} | VagaFlow{% endblock %}
+{% block breadcrumb %}{% if somente_salvas %}Vagas salvas{% else %}Explorar vagas{% endif %}{% endblock %}
 
 {% block content %}
 <section class="welcome-section">
@@ -24,7 +24,7 @@
 <section class="stats-grid">
     <div class="stat-card">
         <div class="stat-icon stat-blue"><i class="bi bi-briefcase"></i></div>
-        <div><span class="stat-label">Total de vagas</span><strong>{{ vagas|length }}</strong></div>
+        <div><span class="stat-label">Total de vagas</span><strong>{{ total_vagas }}</strong></div>
     </div>
     <div class="stat-card">
         <div class="stat-icon stat-purple"><i class="bi bi-bookmark-star"></i></div>
@@ -39,8 +39,8 @@
 <section class="jobs-section">
     <div class="section-heading">
         <div>
-            <h2>Oportunidades</h2>
-            <p>Confira as vagas cadastradas na sua plataforma.</p>
+            <h2>{% if somente_salvas %}Vagas salvas{% else %}Oportunidades{% endif %}</h2>
+            <p>{% if somente_salvas %}Confira as oportunidades que você salvou.{% else %}Confira as vagas cadastradas na sua plataforma.{% endif %}</p>
         </div>
         <span class="results-count"><strong id="visibleCount">{{ vagas|length }}</strong> vagas encontradas</span>
     </div>
@@ -87,9 +87,17 @@
                     </div>
                     <div class="company-name">{{ vaga.empresa|default:"Empresa não informada" }}</div>
                 </div>
-                <button class="save-button" type="button" aria-label="Salvar vaga" title="Salvar vaga">
-                    <i class="bi bi-bookmark"></i>
-                </button>
+                <form method="post" action="{% url 'vagas:salvar' vaga.pk %}">
+                    {% csrf_token %}
+                    {% if somente_salvas %}<input type="hidden" name="origem" value="salvas">{% endif %}
+                    <button class="save-button{% if vaga.salva_pelo_usuario %} saved{% endif %}" type="submit"
+                            name="acao" value="{% if vaga.salva_pelo_usuario %}remover{% else %}salvar{% endif %}"
+                            aria-pressed="{% if vaga.salva_pelo_usuario %}true{% else %}false{% endif %}"
+                            aria-label="{% if vaga.salva_pelo_usuario %}Remover vaga salva{% else %}Salvar vaga{% endif %}: {{ vaga.titulo }}"
+                            title="{% if vaga.salva_pelo_usuario %}Remover vaga salva{% else %}Salvar vaga{% endif %}">
+                        <i class="bi {% if vaga.salva_pelo_usuario %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+                    </button>
+                </form>
             </div>
 
             <div class="job-meta">
@@ -122,9 +130,15 @@
         {% empty %}
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-briefcase"></i></div>
-            <h3>Nenhuma vaga cadastrada ainda</h3>
-            <p>Quando você cadastrar oportunidades, elas aparecerão aqui.</p>
-            <a href="#" class="btn btn-primary-custom"><i class="bi bi-plus-lg"></i> Cadastrar primeira vaga</a>
+            {% if somente_salvas %}
+                <h3>Nenhuma vaga salva ainda</h3>
+                <p>Salve oportunidades para encontrá-las aqui.</p>
+                <a href="{% url 'vagas:listar' %}" class="btn btn-primary-custom">Ver vagas</a>
+            {% else %}
+                <h3>Nenhuma vaga cadastrada ainda</h3>
+                <p>Quando você cadastrar oportunidades, elas aparecerão aqui.</p>
+                <a href="#" class="btn btn-primary-custom"><i class="bi bi-plus-lg"></i> Cadastrar primeira vaga</a>
+            {% endif %}
         </div>
         {% endfor %}
     </div>
@@ -174,13 +188,5 @@
         element.addEventListener("change", filterJobs);
     });
 
-    document.querySelectorAll(".save-button").forEach(button => {
-        button.addEventListener("click", () => {
-            button.classList.toggle("saved");
-            button.innerHTML = button.classList.contains("saved")
-                ? '<i class="bi bi-bookmark-fill"></i>'
-                : '<i class="bi bi-bookmark"></i>';
-        });
-    });
 </script>
 {% endblock %}

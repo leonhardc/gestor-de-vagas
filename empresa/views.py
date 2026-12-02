@@ -1,5 +1,7 @@
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseBadRequest
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render, redirect
+from django.urls import reverse
 from empresa.models import Vaga
 from django.contrib import messages
 from .forms import VagaForm, EmpresaForm
@@ -7,6 +9,7 @@ from .models import Empresa
 from usuario.models import Usuario
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.views.decorators.http import require_POST
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
 
 @login_required
@@ -18,23 +21,61 @@ def lista_vagas(request):
         usuario = None
     
     # Filtrar vagas apenas das empresas do usuário logado
+    somente_salvas = request.GET.get("salvas") == "1"
     if usuario:
         vagas = Vaga.objects.filter(
             empresa__usuario=usuario
         ).select_related("empresa").order_by("empresa__nome", "-data_cadastro")
+        total_vagas = vagas.count()
+        total_favoritas = vagas.filter(salva_por=usuario).count()
+        if somente_salvas:
+            vagas = vagas.filter(salva_por=usuario)
+        vagas = vagas.prefetch_related(
+            Prefetch(
+                "salva_por",
+                queryset=Usuario.objects.filter(pk=usuario.pk),
+                to_attr="salva_pelo_usuario",
+            )
+        )
     else:
         # Se não tiver um objeto Usuario, retorna lista vazia
         vagas = Vaga.objects.none()
+        total_vagas = 0
+        total_favoritas = 0
 
     return render(
         request,
         "vagas/lista_vagas.html",
         {
             "vagas": vagas,
+            "total_vagas": total_vagas,
+            "total_favoritas": total_favoritas,
+            "somente_salvas": somente_salvas,
             "modelos_de_trabalho": modelo_de_trabalho_choices,
             "tipos_de_emprego": tipo_de_emprego_choices,
         }
     )
+
+
+@login_required
+@require_POST
+def salvar_vaga(request, pk):
+    vaga = get_object_or_404(
+        Vaga.objects.select_related("empresa__usuario"),
+        pk=pk,
+        empresa__usuario__user=request.user,
+    )
+    acao = request.POST.get("acao")
+    if acao == "salvar":
+        vaga.salva_por.add(vaga.empresa.usuario)
+    elif acao == "remover":
+        vaga.salva_por.remove(vaga.empresa.usuario)
+    else:
+        return HttpResponseBadRequest("Ação inválida.")
+
+    if request.POST.get("origem") == "salvas":
+        return redirect(f'{reverse("vagas:listar")}?salvas=1')
+    return redirect("vagas:listar")
 
 
 @login_required

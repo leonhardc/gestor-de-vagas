@@ -20,6 +20,7 @@ class Empresa(models.Model):
 
 class Vaga(models.Model):
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, verbose_name="Empresa")
+    salva_por = models.ManyToManyField(Usuario, related_name="vagas_salvas", blank=True, verbose_name="Salva por")
     titulo = models.CharField(max_length=255, verbose_name="Título")
     descricao = models.TextField(blank=True, null=True, verbose_name="Descrição")
     url_vaga = models.URLField(max_length=255, blank=True, null=True, verbose_name="URL da Vaga")

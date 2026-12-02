@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.contrib.auth.models import User
 from django.urls import reverse
 
@@ -36,6 +36,85 @@ class ListaVagasFiltrosTests(TestCase):
             self.assertContains(response, f'<option value="{valor}">{nome}</option>', html=True)
         self.assertContains(response, '<i class="bi bi-laptop"></i>Híbrido', html=True)
         self.assertContains(response, '<i class="bi bi-clock"></i>Freelance', html=True)
+
+
+class VagasSalvasTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="candidato")
+        cls.usuario = Usuario.objects.create(user=cls.user)
+        empresa = Empresa.objects.create(
+            usuario=cls.usuario, nome="Empresa teste",
+            cnpj="00.000.000/0001-00", endereco="Rua de teste, 100",
+        )
+        cls.vaga = Vaga.objects.create(empresa=empresa, titulo="Vaga Python")
+        cls.outra_vaga = Vaga.objects.create(empresa=empresa, titulo="Vaga Django")
+        cls.outro_user = User.objects.create_user(username="outro")
+        cls.outro_usuario = Usuario.objects.create(user=cls.outro_user)
+        empresa_alheia = Empresa.objects.create(
+            usuario=cls.outro_usuario, nome="Empresa alheia",
+            cnpj="00.000.000/0002-00", endereco="Rua de teste, 200",
+        )
+        cls.vaga_alheia = Vaga.objects.create(empresa=empresa_alheia, titulo="Vaga alheia")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.url = reverse("vagas:salvar", args=[self.vaga.pk])
+
+    def test_salvar_persistir_listar_e_remover(self):
+        pagina = self.client.get(reverse("vagas:listar"))
+        self.assertEqual(pagina.context["total_favoritas"], 0)
+        self.assertContains(pagina, 'value="salvar"')
+        self.assertContains(pagina, f'action="{self.url}"')
+
+        for _ in range(2):
+            self.assertRedirects(
+                self.client.post(self.url, {"acao": "salvar"}),
+                reverse("vagas:listar"),
+            )
+        self.assertEqual(self.vaga.salva_por.count(), 1)
+
+        pagina = self.client.get(reverse("vagas:listar"))
+        self.assertEqual(pagina.context["total_favoritas"], 1)
+        self.assertContains(pagina, 'aria-pressed="true"')
+        self.assertContains(pagina, 'value="remover"')
+
+        salvas_url = reverse("vagas:listar") + "?salvas=1"
+        pagina_salvas = self.client.get(salvas_url)
+        self.assertEqual(pagina_salvas.context["total_vagas"], 2)
+        self.assertContains(pagina_salvas, "Vaga Python")
+        self.assertNotContains(pagina_salvas, "Vaga Django")
+
+        self.assertRedirects(
+            self.client.post(self.url, {"acao": "remover", "origem": "salvas"}),
+            salvas_url,
+        )
+        self.assertFalse(self.vaga.salva_por.filter(pk=self.usuario.pk).exists())
+        self.assertContains(self.client.get(salvas_url), "Nenhuma vaga salva ainda")
+
+    def test_nao_acessa_ou_salva_vagas_de_outro_usuario(self):
+        self.vaga_alheia.salva_por.add(self.outro_usuario)
+        pagina = self.client.get(reverse("vagas:listar") + "?salvas=1")
+        self.assertEqual(pagina.context["total_favoritas"], 0)
+        self.assertNotContains(pagina, "Vaga alheia")
+        url_alheia = reverse("vagas:salvar", args=[self.vaga_alheia.pk])
+        self.assertEqual(self.client.post(url_alheia, {"acao": "salvar"}).status_code, 404)
+        self.assertEqual(self.client.post(url_alheia, {"acao": "remover"}).status_code, 404)
+        self.assertTrue(self.vaga_alheia.salva_por.filter(pk=self.outro_usuario.pk).exists())
+
+    def test_requer_post_autenticado_csrf_e_acao_valida(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertEqual(self.client.post(self.url, {"acao": "invalida"}).status_code, 400)
+        client_csrf = Client(enforce_csrf_checks=True)
+        client_csrf.force_login(self.user)
+        self.assertEqual(client_csrf.post(self.url, {"acao": "salvar"}).status_code, 403)
+        self.assertFalse(self.vaga.salva_por.exists())
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post(self.url, {"acao": "salvar"}),
+            f'{reverse("usuario:login")}?next={self.url}',
+            fetch_redirect_response=False,
+        )
 
 
 class CadastrarVagaViewTests(TestCase):
