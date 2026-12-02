@@ -138,3 +138,8 @@ MAILERS = {
     },
 }
 
+# Authentication
+LOGIN_URL = 'usuario:login'
+LOGIN_REDIRECT_URL = 'vagas:lista'
+
+

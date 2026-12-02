@@ -13,6 +13,122 @@ from crispy_forms.layout import (
 from .models import Vaga, Empresa
 
 
+class EmpresaForm(forms.ModelForm):
+
+    class Meta:
+        model = Empresa
+
+        fields = [
+            "nome",
+            "cnpj",
+            "endereco",
+            "telefone",
+            "email",
+            "linkedin_url",
+            "website_url",
+            "descricao",
+        ]
+
+        widgets = {
+            "nome": forms.TextInput(attrs={
+                "placeholder": "Ex.: Google Brasil"
+            }),
+
+            "cnpj": forms.TextInput(attrs={
+                "placeholder": "Ex.: 00.000.000/0000-00"
+            }),
+
+            "endereco": forms.TextInput(attrs={
+                "placeholder": "Ex.: Av. Paulista, 1000"
+            }),
+
+            "telefone": forms.TextInput(attrs={
+                "placeholder": "Ex.: (11) 9999-9999"
+            }),
+
+            "email": forms.EmailInput(attrs={
+                "placeholder": "Ex.: contato@empresa.com"
+            }),
+
+            "linkedin_url": forms.URLInput(attrs={
+                "placeholder": "https://linkedin.com/company/..."
+            }),
+
+            "website_url": forms.URLInput(attrs={
+                "placeholder": "https://www.empresa.com"
+            }),
+
+            "descricao": forms.Textarea(attrs={
+                "rows": 4,
+                "placeholder": "Descrição sobre a empresa..."
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Configuração Crispy Forms
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.form_show_labels = True
+
+        self.helper.layout = Layout(
+
+            Fieldset(
+                "Informações da Empresa",
+
+                Row(
+                    Column(
+                        "nome",
+                        css_class="col-md-6"
+                    ),
+                    Column(
+                        "cnpj",
+                        css_class="col-md-6"
+                    ),
+                ),
+
+                "endereco",
+
+                "descricao",
+            ),
+
+            HTML('<hr class="my-4">'),
+
+            Fieldset(
+                "Contato",
+
+                Row(
+                    Column(
+                        "telefone",
+                        css_class="col-md-6"
+                    ),
+                    Column(
+                        "email",
+                        css_class="col-md-6"
+                    ),
+                ),
+            ),
+
+            HTML('<hr class="my-4">'),
+
+            Fieldset(
+                "Links",
+
+                Row(
+                    Column(
+                        "linkedin_url",
+                        css_class="col-md-6"
+                    ),
+                    Column(
+                        "website_url",
+                        css_class="col-md-6"
+                    ),
+                ),
+            ),
+        )
+
+
 class VagaForm(forms.ModelForm):
 
     class Meta:
@@ -140,3 +256,4 @@ class VagaForm(forms.ModelForm):
                 ),
             ),
         )
+

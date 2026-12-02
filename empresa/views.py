@@ -2,11 +2,28 @@ from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from empresa.models import Vaga
 from django.contrib import messages
-from .forms import VagaForm
+from .forms import VagaForm, EmpresaForm
 from .models import Empresa
+from usuario.models import Usuario
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
 
+@login_required
 def lista_vagas(request):
-    vagas = Vaga.objects.all().select_related("empresa")
+    # Obter o objeto Usuario do usuário logado
+    try:
+        usuario = Usuario.objects.get(user=request.user)
+    except Usuario.DoesNotExist:
+        usuario = None
+    
+    # Filtrar vagas apenas das empresas do usuário logado
+    if usuario:
+        vagas = Vaga.objects.filter(
+            empresa__usuario=usuario
+        ).select_related("empresa").order_by("empresa__nome", "-data_cadastro")
+    else:
+        # Se não tiver um objeto Usuario, retorna lista vazia
+        vagas = Vaga.objects.none()
 
     return render(
         request,
@@ -15,6 +32,45 @@ def lista_vagas(request):
     )
 
 
+@login_required
+def cadastrar_empresa(request):
+    
+    if request.method == "POST":
+        form = EmpresaForm(request.POST)
+
+        if form.is_valid():
+            empresa = form.save(commit=False)
+            # Associa a empresa ao usuário logado
+            try:
+                usuario = Usuario.objects.get(user=request.user)
+                empresa.usuario = usuario
+            except Usuario.DoesNotExist:
+                messages.error(
+                    request,
+                    "Erro: Perfil de usuário não encontrado."
+                )
+                return redirect("vagas:listar")
+            
+            empresa.save()
+
+            messages.success(
+                request,
+                f"Empresa '{empresa.nome}' cadastrada com sucesso!"
+            )
+
+            return redirect("vagas:listar")
+
+    else:
+        form = EmpresaForm()
+
+    return render(
+        request,
+        "empresa/cadastrar_empresa.html",
+        {"form": form}
+    )
+
+
+@login_required
 def cadastrar_vaga(request):
 
     if request.method == "POST":
@@ -31,14 +87,16 @@ def cadastrar_vaga(request):
                 "Vaga cadastrada com sucesso!"
             )
 
-            return redirect("vagas:lista")
+            return redirect("vagas:listar")
 
     else:
-        form = VagaForm(usuario=request.user) # TODO: Modificar isso depois que fizer o sistema de Login
+        usuario = Usuario.objects.get(user=request.user)
+        form = VagaForm(usuario=usuario)
 
     return render(
         request,
         "vagas/cadastrar_vaga.html",
         {"form": form}
     )
+
 

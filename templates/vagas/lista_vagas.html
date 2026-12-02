@@ -11,9 +11,14 @@
         <h1>Encontre sua próxima <span>oportunidade.</span></h1>
         <p class="welcome-subtitle">Centralize suas oportunidades e acompanhe as vagas que fazem sentido para sua carreira.</p>
     </div>
-    <a href="{% url 'vagas:cadastrar_vaga' %}" class="btn btn-primary-custom">
-        <i class="bi bi-plus-lg"></i> Cadastrar vaga
-    </a>
+    <div style="display: flex; gap: 10px;">
+        <a href="{% url 'vagas:cadastrar_empresa' %}" class="btn btn-outline-primary">
+            <i class="bi bi-building"></i> Cadastrar Empresa
+        </a>
+        <a href="{% url 'vagas:cadastrar' %}" class="btn btn-primary-custom">
+            <i class="bi bi-plus-lg"></i> Cadastrar vaga
+        </a>
+    </div>
 </section>
 
 <section class="stats-grid">

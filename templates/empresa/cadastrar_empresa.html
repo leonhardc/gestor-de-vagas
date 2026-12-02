@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}Cadastrar Empresa | VagaFlow{% endblock %}
+{% block breadcrumb %}Cadastrar Empresa{% endblock %}
+
+{% block content %}
+<section class="register-section">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="register-card">
+                    <div class="register-header">
+                        <div>
+                            <h1><i class="bi bi-building"></i> Cadastrar Empresa</h1>
+                            <p class="register-subtitle">Adicione uma nova empresa para gerenciar suas vagas</p>
+                        </div>
+                    </div>
+
+                    <form method="POST" class="form-container">
+                        {% csrf_token %}
+                        
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                <strong>Erro ao cadastrar:</strong>
+                                {% for error in form.non_field_errors %}
+                                    <div>{{ error }}</div>
+                                {% endfor %}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endif %}
+
+                        {% crispy form form.helper %}
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary-custom">
+                                <i class="bi bi-check-lg"></i> Cadastrar Empresa
+                            </button>
+                            <a href="{% url 'vagas:listar' %}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Voltar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="help-box mt-4">
+                    <h5><i class="bi bi-info-circle"></i> Dica</h5>
+                    <p>Após cadastrar a empresa, você poderá <a href="{% url 'vagas:cadastrar' %}">criar vagas</a> vinculadas a ela.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .register-section {
+        padding: 40px 0;
+        min-height: calc(100vh - 200px);
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    }
+
+    .register-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        padding: 40px;
+        margin-bottom: 20px;
+    }
+
+    .register-header {
+        margin-bottom: 30px;
+        padding-bottom: 20px;
+        border-bottom: 2px solid #f0f0f0;
+    }
+
+    .register-header h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        color: #333;
+    }
+
+    .register-header .bi {
+        font-size: 2.2rem;
+        color: #007bff;
+    }
+
+    .register-subtitle {
+        margin: 10px 0 0 0;
+        color: #666;
+        font-size: 1.1rem;
+    }
+
+    .form-container {
+        margin-bottom: 20px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 30px;
+        justify-content: space-between;
+    }
+
+    .form-actions button,
+    .form-actions a {
+        flex: 1;
+        padding: 12px 20px;
+        font-size: 1rem;
+        font-weight: 600;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: all 0.3s ease;
+    }
+
+    .form-actions .btn-primary-custom {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+
+    .form-actions .btn-primary-custom:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    .help-box {
+        background: #e7f3ff;
+        border-left: 4px solid #007bff;
+        padding: 20px;
+        border-radius: 8px;
+    }
+
+    .help-box h5 {
+        margin: 0 0 10px 0;
+        color: #0056b3;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .help-box p {
+        margin: 0;
+        color: #333;
+    }
+
+    .help-box a {
+        color: #007bff;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+    .help-box a:hover {
+        text-decoration: underline;
+    }
+</style>
+{% endblock %}
