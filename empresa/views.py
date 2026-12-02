@@ -1,5 +1,5 @@
 from django.http import HttpResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from empresa.models import Vaga
 from django.contrib import messages
 from .forms import VagaForm, EmpresaForm
@@ -30,6 +30,16 @@ def lista_vagas(request):
         "vagas/lista_vagas.html",
         {"vagas": vagas}
     )
+
+
+@login_required
+def detalhes_vaga(request, pk):
+    vaga = get_object_or_404(
+        Vaga.objects.select_related("empresa"),
+        pk=pk,
+        empresa__usuario__user=request.user,
+    )
+    return render(request, "vagas/detalhes_vaga.html", {"vaga": vaga})
 
 
 @login_required

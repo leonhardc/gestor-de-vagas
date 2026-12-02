@@ -91,6 +91,19 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
 .job-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-top: 13px; border-top: 1px solid #f0f2f6; }
 .job-action { padding: 7px 11px; border-color: #dfe3ff; border-radius: 7px; color: var(--primary); font-size: 10px; font-weight: 700; }
 .job-action:hover { color: #fff; background: var(--primary); border-color: var(--primary); }
+.job-detail { max-width: 900px; }
+.detail-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 20px; color: var(--primary); font-size: 13px; font-weight: 700; }
+.detail-card { padding: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.detail-header { display: flex; align-items: center; gap: 16px; }
+.detail-header h1 { margin: 0; color: #26334e; font-size: clamp(22px, 3vw, 30px); font-weight: 800; overflow-wrap: anywhere; }
+.detail-header p { margin: 5px 0 0; color: var(--muted); font-size: 14px; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 20px; padding: 24px 0; margin: 24px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.detail-grid dt { margin-bottom: 5px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.detail-grid dd { margin: 0; color: var(--ink); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.detail-section { margin-top: 28px; }
+.detail-section h2 { margin-bottom: 12px; font-size: 16px; font-weight: 800; }
+.detail-section p { color: #59657b; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.detail-actions { padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); }
 .empty-state, .empty-filter { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 55px 20px; border: 1px dashed #dfe4ef; border-radius: 12px; background: #fff; text-align: center; }
 .empty-icon { width: 55px; height: 55px; display: grid; place-items: center; margin-bottom: 15px; border-radius: 16px; color: var(--primary); background: #eff1ff; font-size: 23px; }
 .empty-state h3 { margin: 0; color: #26334e; font-size: 16px; font-weight: 800; }
@@ -126,4 +139,5 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
     .job-card { padding: 17px 15px 14px; }
     .job-card-footer { align-items: flex-start; flex-direction: column; }
     .job-card-footer .job-action { align-self: flex-end; }
+    .detail-card { padding: 20px 16px; }
 }
