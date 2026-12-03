@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
 
 @login_required
-def lista_vagas(request):
+def lista_vagas(request, explorar=False):
     # Obter o objeto Usuario do usuário logado
     try:
         usuario = Usuario.objects.get(user=request.user)
@@ -21,7 +21,7 @@ def lista_vagas(request):
         usuario = None
     
     # Filtrar vagas apenas das empresas do usuário logado
-    somente_salvas = request.GET.get("salvas") == "1"
+    somente_salvas = not explorar and request.GET.get("salvas") == "1"
     if usuario:
         vagas = Vaga.objects.filter(
             empresa__usuario=usuario
@@ -51,6 +51,7 @@ def lista_vagas(request):
             "total_vagas": total_vagas,
             "total_favoritas": total_favoritas,
             "somente_salvas": somente_salvas,
+            "explorar": explorar,
             "modelos_de_trabalho": modelo_de_trabalho_choices,
             "tipos_de_emprego": tipo_de_emprego_choices,
         }
@@ -75,6 +76,8 @@ def salvar_vaga(request, pk):
 
     if request.POST.get("origem") == "salvas":
         return redirect(f'{reverse("vagas:listar")}?salvas=1')
+    if request.POST.get("origem") == "explorar":
+        return redirect("vagas:explorar")
     return redirect("vagas:listar")
 
 

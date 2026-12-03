@@ -23,13 +23,13 @@
 
             <div class="sidebar-label">MENU PRINCIPAL</div>
             <nav class="sidebar-nav">
-                <a class="nav-link{% if request.GET.salvas != '1' %} active{% endif %}" href="{% url 'vagas:listar' %}">
+                <a class="nav-link{% if not explorar and request.GET.salvas != '1' %} active{% endif %}" href="{% url 'vagas:listar' %}">
                     <i class="bi bi-grid-1x2"></i><span>Visão geral</span>
                 </a>
-                <a class="nav-link" href="{% url 'vagas:listar' %}">
+                <a class="nav-link{% if explorar %} active{% endif %}" href="{% url 'vagas:explorar' %}">
                     <i class="bi bi-search"></i><span>Explorar vagas</span>
                 </a>
-                <a class="nav-link{% if request.GET.salvas == '1' %} active{% endif %}" href="{% url 'vagas:listar' %}?salvas=1">
+                <a class="nav-link{% if somente_salvas %} active{% endif %}" href="{% url 'vagas:listar' %}?salvas=1">
                     <i class="bi bi-bookmark"></i><span>Vagas salvas</span>
                 </a>
                 <a class="nav-link" href="#">

@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{% if somente_salvas %}Vagas salvas{% else %}Vagas disponíveis{% endif %} | VagaFlow{% endblock %}
-{% block breadcrumb %}{% if somente_salvas %}Vagas salvas{% else %}Explorar vagas{% endif %}{% endblock %}
+{% block title %}{% if somente_salvas %}Vagas salvas{% elif explorar %}Explorar vagas{% else %}Vagas disponíveis{% endif %} | VagaFlow{% endblock %}
+{% block breadcrumb %}{% if somente_salvas %}Vagas salvas{% elif explorar %}Explorar vagas{% else %}Visão geral{% endif %}{% endblock %}
 
 {% block content %}
 <section class="welcome-section">
     <div>
+        {% if explorar %}
+        <h1>Explorar vagas</h1>
+        <p class="welcome-subtitle">Busque e filtre as oportunidades que você cadastrou.</p>
+        {% else %}
         <div class="eyebrow"><span class="eyebrow-dot"></span> SEU PRÓXIMO PASSO COMEÇA AQUI</div>
         <h1>Encontre sua próxima <span>oportunidade.</span></h1>
         <p class="welcome-subtitle">Centralize suas oportunidades e acompanhe as vagas que fazem sentido para sua carreira.</p>
+        {% endif %}
     </div>
     <div style="display: flex; gap: 10px;">
         <a href="{% url 'vagas:cadastrar_empresa' %}" class="btn btn-primary-custom">
@@ -21,7 +26,7 @@
     </div>
 </section>
 
-<section class="stats-grid">
+{% if not explorar %}<section class="stats-grid">
     <div class="stat-card">
         <div class="stat-icon stat-blue"><i class="bi bi-briefcase"></i></div>
         <div><span class="stat-label">Total de vagas</span><strong>{{ total_vagas }}</strong></div>
@@ -34,7 +39,7 @@
         <div class="stat-icon stat-green"><i class="bi bi-send-check"></i></div>
         <div><span class="stat-label">Candidaturas</span><strong>{{ total_candidaturas|default:"0" }}</strong></div>
     </div>
-</section>
+</section>{% endif %}
 
 <section class="jobs-section">
     <div class="section-heading">
@@ -89,7 +94,8 @@
                 </div>
                 <form method="post" action="{% url 'vagas:salvar' vaga.pk %}">
                     {% csrf_token %}
-                    {% if somente_salvas %}<input type="hidden" name="origem" value="salvas">{% endif %}
+                    {% if somente_salvas %}<input type="hidden" name="origem" value="salvas">
+                    {% elif explorar %}<input type="hidden" name="origem" value="explorar">{% endif %}
                     <button class="save-button{% if vaga.salva_pelo_usuario %} saved{% endif %}" type="submit"
                             name="acao" value="{% if vaga.salva_pelo_usuario %}remover{% else %}salvar{% endif %}"
                             aria-pressed="{% if vaga.salva_pelo_usuario %}true{% else %}false{% endif %}"
@@ -137,7 +143,7 @@
             {% else %}
                 <h3>Nenhuma vaga cadastrada ainda</h3>
                 <p>Quando você cadastrar oportunidades, elas aparecerão aqui.</p>
-                <a href="#" class="btn btn-primary-custom"><i class="bi bi-plus-lg"></i> Cadastrar primeira vaga</a>
+                <a href="{% url 'vagas:cadastrar' %}" class="btn btn-primary-custom"><i class="bi bi-plus-lg"></i> Cadastrar primeira vaga</a>
             {% endif %}
         </div>
         {% endfor %}

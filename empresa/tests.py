@@ -38,6 +38,65 @@ class ListaVagasFiltrosTests(TestCase):
         self.assertContains(response, '<i class="bi bi-clock"></i>Freelance', html=True)
 
 
+class ExplorarVagasTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="candidato")
+        usuario = Usuario.objects.create(user=cls.user)
+        empresa = Empresa.objects.create(
+            usuario=usuario, nome="Empresa própria",
+            cnpj="00.000.000/0001-00", endereco="Rua de teste, 100",
+        )
+        cls.vaga = Vaga.objects.create(
+            empresa=empresa, titulo="Vaga Python",
+            modelo_de_trabalho="remoto", tipo_de_emprego="freelance",
+        )
+        outro_usuario = Usuario.objects.create(user=User.objects.create_user(username="outro"))
+        outra_empresa = Empresa.objects.create(
+            usuario=outro_usuario, nome="Empresa alheia",
+            cnpj="00.000.000/0002-00", endereco="Rua de teste, 200",
+        )
+        Vaga.objects.create(empresa=outra_empresa, titulo="Vaga alheia")
+
+    def test_pagina_exibe_apenas_vagas_proprias_e_filtros(self):
+        self.client.force_login(self.user)
+        url = reverse("vagas:explorar")
+        inicial = self.client.get(reverse("vagas:listar"))
+        self.assertContains(inicial, f'href="{url}"')
+        response = self.client.get(url)
+        self.assertContains(response, "<h1>Explorar vagas</h1>", html=True)
+        self.assertContains(response, "Vaga Python")
+        self.assertNotContains(response, "Vaga alheia")
+        self.assertContains(response, 'data-modality="remoto"')
+        self.assertContains(response, 'data-type="freelance"')
+        self.assertContains(response, 'id="jobSearch"')
+        self.assertContains(response, 'id="modalityFilter"')
+        self.assertContains(response, 'id="typeFilter"')
+        self.assertContains(response, 'name="origem" value="explorar"')
+        self.assertContains(response, reverse("vagas:detalhes", args=[self.vaga.pk]))
+        self.assertContains(response, reverse("vagas:editar", args=[self.vaga.pk]))
+
+    def test_salvar_retorna_para_explorar(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("vagas:salvar", args=[self.vaga.pk]), {
+            "acao": "salvar",
+            "origem": "explorar",
+        })
+        self.assertRedirects(response, reverse("vagas:explorar"))
+        self.assertContains(self.client.get(reverse("vagas:explorar")), 'aria-pressed="true"')
+
+    def test_exige_login_e_exibe_estado_vazio(self):
+        url = reverse("vagas:explorar")
+        self.assertRedirects(
+            self.client.get(url), f'{reverse("usuario:login")}?next={url}',
+            fetch_redirect_response=False,
+        )
+        self.client.force_login(User.objects.create_user(username="sem_vagas"))
+        response = self.client.get(url)
+        self.assertContains(response, "Nenhuma vaga cadastrada ainda")
+        self.assertContains(response, f'href="{reverse("vagas:cadastrar")}"')
+
+
 class VagasSalvasTests(TestCase):
     @classmethod
     def setUpTestData(cls):

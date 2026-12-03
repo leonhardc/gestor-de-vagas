@@ -5,6 +5,7 @@ app_name = 'vagas'
 
 urlpatterns = [
     path('', lista_vagas, name='listar'),
+    path('explorar/', lista_vagas, {'explorar': True}, name='explorar'),
     path('cadastrar/', cadastrar_vaga, name='cadastrar'),
     path('<int:pk>/', detalhes_vaga, name='detalhes'),
     path('<int:pk>/editar/', editar_vaga, name='editar'),
