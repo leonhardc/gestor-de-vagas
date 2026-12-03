@@ -23,6 +23,14 @@ nivel_choices = [
     ('avancado', 'Avançado'),
 ]
 
+nivel_idioma_choices = [
+    ('iniciante', 'Iniciante'),
+    ('intermediario', 'Intermediário'),
+    ('avancado', 'Avançado'),
+    ('fluente', 'Fluente'),
+    ('nativo', 'Nativo'),
+]
+
 sexo_choices = [
     ('masculino', 'Masculino'),
     ('feminino', 'Feminino'),

@@ -190,3 +190,72 @@ class ItensPerfilTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("nome", response.context["form"].errors)
         self.assertFalse(Habilidade.objects.filter(usuario__user=self.user).exists())
+
+    def test_sugestoes_de_habilidades_e_nome_personalizado(self):
+        adicionar = reverse("usuario:adicionar_item_perfil", args=["habilidade"])
+        response = self.client.get(adicionar)
+        self.assertContains(response, 'list="sugestoes-habilidades"')
+        self.assertContains(response, '<datalist id="sugestoes-habilidades">')
+        self.assertContains(response, '<option value="Python">')
+        self.assertContains(response, '<option value="JavaScript">')
+        self.assertNotContains(
+            self.client.get(reverse("usuario:adicionar_item_perfil", args=["idioma"])),
+            'sugestoes-habilidades',
+        )
+        self.assertRedirects(
+            self.client.post(adicionar, {"nome": "Habilidade personalizada", "nivel": "avancado"}),
+            self.conta_url + "#habilidade",
+        )
+        item = Habilidade.objects.get(usuario__user=self.user)
+        self.assertEqual(item.nome, "Habilidade personalizada")
+        editar = reverse("usuario:editar_item_perfil", args=["habilidade", item.pk])
+        self.assertContains(self.client.get(editar), '<datalist id="sugestoes-habilidades">')
+
+    def test_sugestoes_e_niveis_de_fluencia_do_idioma(self):
+        adicionar = reverse("usuario:adicionar_item_perfil", args=["idioma"])
+        response = self.client.get(adicionar)
+        self.assertContains(response, 'list="sugestoes-idiomas"')
+        self.assertContains(response, '<datalist id="sugestoes-idiomas">')
+        self.assertContains(response, '<option value="Inglês">')
+        self.assertContains(response, '<option value="Português">')
+        self.assertContains(response, "Nível de fluência")
+        for nivel in ("iniciante", "intermediario", "avancado", "fluente", "nativo"):
+            self.assertContains(response, f'value="{nivel}"')
+        self.assertNotContains(
+            self.client.get(reverse("usuario:adicionar_item_perfil", args=["habilidade"])),
+            'value="fluente"',
+        )
+        self.assertRedirects(
+            self.client.post(adicionar, {"nome": "Idioma personalizado", "nivel": "nativo"}),
+            self.conta_url + "#idioma",
+        )
+        item = Idioma.objects.get(usuario__user=self.user)
+        self.assertEqual((item.nome, item.nivel), ("Idioma personalizado", "nativo"))
+        self.assertContains(self.client.get(self.conta_url), "<span>Nativo</span>", html=True)
+        editar = reverse("usuario:editar_item_perfil", args=["idioma", item.pk])
+        self.assertContains(self.client.get(editar), '<option value="nativo" selected>Nativo</option>', html=True)
+        self.assertRedirects(
+            self.client.post(editar, {"nome": item.nome, "nivel": "fluente"}),
+            self.conta_url + "#idioma",
+        )
+        item.refresh_from_db()
+        self.assertEqual(item.nivel, "fluente")
+        self.assertContains(self.client.get(self.conta_url), "<span>Fluente</span>", html=True)
+        response = self.client.post(editar, {"nome": item.nome, "nivel": "invalido"})
+        self.assertIn("nivel", response.context["form"].errors)
+        item.refresh_from_db()
+        self.assertEqual(item.nivel, "fluente")
+
+    def test_niveis_antigos_de_idioma_continuam_editaveis(self):
+        perfil = Usuario.objects.create(user=self.user)
+        for nivel in ("iniciante", "intermediario", "avancado"):
+            with self.subTest(nivel=nivel):
+                item = Idioma.objects.create(usuario=perfil, nome="Inglês", nivel=nivel)
+                editar = reverse("usuario:editar_item_perfil", args=["idioma", item.pk])
+                self.assertEqual(self.client.get(editar).context["form"]["nivel"].value(), nivel)
+                self.assertRedirects(
+                    self.client.post(editar, {"nome": item.nome, "nivel": nivel}),
+                    self.conta_url + "#idioma",
+                )
+                item.refresh_from_db()
+                self.assertEqual(item.nivel, nivel)

@@ -15,6 +15,75 @@
         <form method="post" class="application-form">
             {% csrf_token %}
             {{ form|crispy }}
+            {% if tipo == "habilidade" %}
+                <datalist id="sugestoes-habilidades">
+                    <option value="Python">
+                    <option value="JavaScript">
+                    <option value="TypeScript">
+                    <option value="Java">
+                    <option value="C">
+                    <option value="C++">
+                    <option value="C#">
+                    <option value="Go">
+                    <option value="Rust">
+                    <option value="PHP">
+                    <option value="Ruby">
+                    <option value="Swift">
+                    <option value="Kotlin">
+                    <option value="Dart">
+                    <option value="SQL">
+                    <option value="HTML">
+                    <option value="CSS">
+                    <option value="React">
+                    <option value="Angular">
+                    <option value="Vue.js">
+                    <option value="Node.js">
+                    <option value="Express.js">
+                    <option value="Next.js">
+                    <option value="Django">
+                    <option value="Flask">
+                    <option value="FastAPI">
+                    <option value="Spring Boot">
+                    <option value="ASP.NET">
+                    <option value="Laravel">
+                    <option value="Ruby on Rails">
+                    <option value="Flutter">
+                    <option value="React Native">
+                    <option value="PostgreSQL">
+                    <option value="MySQL">
+                    <option value="SQLite">
+                    <option value="MongoDB">
+                    <option value="Redis">
+                    <option value="Git">
+                    <option value="GitHub">
+                    <option value="Docker">
+                    <option value="Kubernetes">
+                    <option value="Linux">
+                    <option value="AWS">
+                    <option value="Microsoft Azure">
+                    <option value="Google Cloud">
+                    <option value="CI/CD">
+                    <option value="APIs REST">
+                    <option value="GraphQL">
+                    <option value="Testes automatizados">
+                </datalist>
+            {% elif tipo == "idioma" %}
+                <datalist id="sugestoes-idiomas">
+                    <option value="Português">
+                    <option value="Inglês">
+                    <option value="Espanhol">
+                    <option value="Francês">
+                    <option value="Alemão">
+                    <option value="Italiano">
+                    <option value="Mandarim">
+                    <option value="Japonês">
+                    <option value="Coreano">
+                    <option value="Árabe">
+                    <option value="Hindi">
+                    <option value="Russo">
+                    <option value="Holandês">
+                </datalist>
+            {% endif %}
             <div class="detail-actions">
                 <button type="submit" class="btn btn-primary-custom"><i class="bi bi-check-lg"></i> Salvar</button>
                 <a href="{% url 'usuario:minha_conta' %}#{{ tipo }}" class="btn btn-outline-secondary">Cancelar</a>

@@ -48,12 +48,17 @@ class HabilidadeForm(NivelForm):
     class Meta:
         model = Habilidade
         fields = ["nome", "nivel"]
+        widgets = {"nome": forms.TextInput(attrs={"list": "sugestoes-habilidades"})}
+        help_texts = {"nome": "Digite para ver sugestões ou informe outra habilidade."}
 
 
 class IdiomaForm(NivelForm):
     class Meta:
         model = Idioma
         fields = ["nome", "nivel"]
+        widgets = {"nome": forms.TextInput(attrs={"list": "sugestoes-idiomas"})}
+        help_texts = {"nome": "Digite para ver sugestões ou informe outro idioma."}
+        labels = {"nivel": "Nível de fluência"}
 
 
 class ExperienciaForm(forms.ModelForm):

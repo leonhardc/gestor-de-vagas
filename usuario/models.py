@@ -1,6 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
-from .constants import estado_civil_choices, escolaridade_choices, nacionalidade_choices, nivel_choices, sexo_choices, telefone_tipo_choices
+from .constants import estado_civil_choices, escolaridade_choices, nacionalidade_choices, nivel_choices, nivel_idioma_choices, sexo_choices, telefone_tipo_choices
 
 class Usuario(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, verbose_name="Usuário")
@@ -48,7 +48,7 @@ class Habilidade(models.Model):
 class Idioma(models.Model):
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, verbose_name="Usuário")
     nome = models.CharField(max_length=100, verbose_name="Nome")
-    nivel = models.CharField(max_length=50, choices=nivel_choices, blank=True, null=True, verbose_name="Nível")
+    nivel = models.CharField(max_length=50, choices=nivel_idioma_choices, blank=True, null=True, verbose_name="Nível")
 
     class Meta:
         verbose_name = "Idioma"

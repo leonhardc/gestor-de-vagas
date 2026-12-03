@@ -15,4 +15,6 @@ já feita externamente. Acompanhe a lista e atualize o status e as notas. O
 registro não envia dados à empresa.
 Em **Configurações**, edite dados da conta, senha e tema. Em **Minha conta**,
 edite o perfil profissional e adicione, edite ou remova habilidades, idiomas,
-experiências e formações.
+experiências e formações. Ao cadastrar uma habilidade, use as sugestões de
+programação ou informe outro nome. Para idiomas, há sugestões de nomes e níveis
+de fluência de iniciante a nativo.
