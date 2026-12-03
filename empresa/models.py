@@ -45,6 +45,11 @@ class Candidatura(models.Model):
     data_cadastro = models.DateTimeField(auto_now_add=True, verbose_name="Data de Cadastro")
     data_atualizacao = models.DateTimeField(auto_now=True, verbose_name="Data de Atualização")
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["usuario", "vaga"], name="candidatura_unica_usuario_vaga"),
+        ]
+
     def __str__(self):
         return f"{self.usuario} - {self.vaga}"
 

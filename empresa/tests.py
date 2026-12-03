@@ -1,9 +1,10 @@
 from django.test import Client, TestCase
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
-from .models import Empresa, Vaga
+from .models import Candidatura, Empresa, Vaga
 from usuario.models import Usuario
 
 
@@ -172,6 +173,158 @@ class VagasSalvasTests(TestCase):
         self.assertRedirects(
             self.client.post(self.url, {"acao": "salvar"}),
             f'{reverse("usuario:login")}?next={self.url}',
+            fetch_redirect_response=False,
+        )
+
+
+class CandidaturasTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="candidato")
+        cls.usuario = Usuario.objects.create(user=cls.user)
+        empresa = Empresa.objects.create(
+            usuario=cls.usuario, nome="Empresa própria",
+            cnpj="00.000.000/0001-00", endereco="Rua de teste, 100",
+        )
+        cls.vaga = Vaga.objects.create(empresa=empresa, titulo="Vaga Python")
+        cls.outra_vaga = Vaga.objects.create(empresa=empresa, titulo="Vaga Django")
+        cls.outro_user = User.objects.create_user(username="outro")
+        cls.outro_usuario = Usuario.objects.create(user=cls.outro_user)
+        outra_empresa = Empresa.objects.create(
+            usuario=cls.outro_usuario, nome="Empresa alheia",
+            cnpj="00.000.000/0002-00", endereco="Rua de teste, 200",
+        )
+        cls.vaga_alheia = Vaga.objects.create(empresa=outra_empresa, titulo="Vaga alheia")
+        cls.candidatura_alheia = Candidatura.objects.create(
+            usuario=cls.outro_usuario, vaga=cls.vaga_alheia, status="pendente",
+        )
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.registrar_url = reverse("vagas:registrar_candidatura", args=[self.vaga.pk])
+        self.lista_url = reverse("vagas:candidaturas")
+
+    def test_registro_manual_e_idempotente_com_contagem(self):
+        detalhes = self.client.get(reverse("vagas:detalhes", args=[self.vaga.pk]))
+        self.assertContains(detalhes, f'action="{self.registrar_url}"')
+        self.assertContains(detalhes, "não envia uma candidatura à empresa")
+
+        self.assertRedirects(self.client.post(self.registrar_url), self.lista_url)
+        candidatura = Candidatura.objects.get(usuario=self.usuario, vaga=self.vaga)
+        self.assertEqual(candidatura.status, "pendente")
+        candidatura.status = "aprovado"
+        candidatura.save()
+        self.assertRedirects(self.client.post(self.registrar_url), self.lista_url)
+        candidatura.refresh_from_db()
+        self.assertEqual(candidatura.status, "aprovado")
+        self.assertEqual(Candidatura.objects.filter(usuario=self.usuario, vaga=self.vaga).count(), 1)
+
+        detalhes = self.client.get(reverse("vagas:detalhes", args=[self.vaga.pk]))
+        self.assertContains(detalhes, reverse("vagas:editar_candidatura", args=[candidatura.pk]))
+        self.assertNotContains(detalhes, f'action="{self.registrar_url}"')
+        self.assertEqual(self.client.get(reverse("vagas:listar")).context["total_candidaturas"], 1)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Candidatura.objects.create(usuario=self.usuario, vaga=self.vaga)
+
+    def test_lista_exibe_status_e_candidaturas_sem_status(self):
+        candidatura = Candidatura.objects.create(
+            usuario=self.usuario, vaga=self.vaga, status="pendente", notas="Aguardando retorno",
+        )
+        sem_status = Candidatura.objects.create(usuario=self.usuario, vaga=self.outra_vaga)
+        response = self.client.get(self.lista_url)
+        self.assertContains(response, reverse("vagas:nova_candidatura"))
+        self.assertNotContains(response, "Aguardando retorno")
+        self.assertContains(
+            self.client.get(reverse("vagas:editar_candidatura", args=[candidatura.pk])),
+            "Aguardando retorno",
+        )
+        self.assertContains(response, "Status: Pendente")
+        self.assertContains(response, "Status: Não informado")
+        self.assertNotContains(response, "Vaga alheia")
+        self.assertQuerySetEqual(
+            response.context["candidaturas"], [sem_status, candidatura],
+        )
+
+    def test_editar_status_e_notas_e_validacao(self):
+        candidatura = Candidatura.objects.create(
+            usuario=self.usuario, vaga=self.vaga, status="pendente",
+        )
+        url = reverse("vagas:editar_candidatura", args=[candidatura.pk])
+        self.assertContains(self.client.get(url), "Vaga Python")
+        response = self.client.post(url, {"status": "invalido", "notas": "Não salvar"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("status", response.context["form"].errors)
+        candidatura.refresh_from_db()
+        self.assertEqual(candidatura.status, "pendente")
+        self.assertRedirects(
+            self.client.post(url, {"status": "rejeitado", "notas": "Feedback recebido"}),
+            self.lista_url,
+        )
+        candidatura.refresh_from_db()
+        self.assertEqual(candidatura.status, "rejeitado")
+        self.assertEqual(candidatura.notas, "Feedback recebido")
+        response = self.client.get(self.lista_url)
+        self.assertContains(response, "Status: Rejeitado")
+
+    def test_nova_candidatura_lista_vagas_proprias_e_registra(self):
+        url = reverse("vagas:nova_candidatura")
+        existente = Candidatura.objects.create(
+            usuario=self.usuario, vaga=self.outra_vaga, status="aprovado",
+        )
+        response = self.client.get(url)
+        self.assertContains(response, "Vaga Python — Empresa própria")
+        self.assertNotContains(response, "Vaga Django")
+        self.assertNotContains(response, "Vaga alheia")
+        self.assertContains(response, "não envia uma candidatura à empresa")
+        self.assertRedirects(self.client.post(url, {"vaga": self.vaga.pk}), self.lista_url)
+        candidatura = Candidatura.objects.get(usuario=self.usuario, vaga=self.vaga)
+        self.assertEqual(candidatura.status, "pendente")
+        existente.refresh_from_db()
+        self.assertEqual(existente.status, "aprovado")
+
+    def test_nova_candidatura_rejeita_vaga_alheia_e_duplicada(self):
+        url = reverse("vagas:nova_candidatura")
+        Candidatura.objects.create(usuario=self.usuario, vaga=self.vaga, status="aprovado")
+        for vaga in (self.vaga, self.vaga_alheia):
+            response = self.client.post(url, {"vaga": vaga.pk})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("vaga", response.context["form"].errors)
+        self.assertEqual(Candidatura.objects.filter(usuario=self.usuario).count(), 1)
+
+    def test_nova_candidatura_vazia_exige_login_e_csrf(self):
+        url = reverse("vagas:nova_candidatura")
+        Candidatura.objects.create(usuario=self.usuario, vaga=self.vaga)
+        Candidatura.objects.create(usuario=self.usuario, vaga=self.outra_vaga)
+        response = self.client.get(url)
+        self.assertContains(response, "Não há vagas disponíveis")
+        self.assertContains(response, f'href="{reverse("vagas:cadastrar")}"')
+        self.assertContains(response, "disabled")
+        client_csrf = Client(enforce_csrf_checks=True)
+        client_csrf.force_login(self.user)
+        self.assertEqual(client_csrf.post(url, {"vaga": self.vaga.pk}).status_code, 403)
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(url), f'{reverse("usuario:login")}?next={url}',
+            fetch_redirect_response=False,
+        )
+
+    def test_restricoes_de_acesso_metodo_e_csrf(self):
+        self.assertEqual(self.client.get(self.registrar_url).status_code, 405)
+        self.assertEqual(
+            self.client.post(reverse("vagas:registrar_candidatura", args=[self.vaga_alheia.pk])).status_code,
+            404,
+        )
+        url_alheia = reverse("vagas:editar_candidatura", args=[self.candidatura_alheia.pk])
+        self.assertEqual(self.client.get(url_alheia).status_code, 404)
+        self.assertEqual(self.client.post(url_alheia, {"status": "aprovado"}).status_code, 404)
+        client_csrf = Client(enforce_csrf_checks=True)
+        client_csrf.force_login(self.user)
+        self.assertEqual(client_csrf.post(self.registrar_url).status_code, 403)
+        self.assertFalse(Candidatura.objects.filter(usuario=self.usuario).exists())
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(self.lista_url),
+            f'{reverse("usuario:login")}?next={self.lista_url}',
             fetch_redirect_response=False,
         )
 

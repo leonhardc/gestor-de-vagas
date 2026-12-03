@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Nova candidatura | VagaFlow{% endblock %}
+{% block breadcrumb %}Nova candidatura{% endblock %}
+
+{% block content %}
+<section class="job-detail">
+    <a href="{% url 'vagas:candidaturas' %}" class="detail-back">
+        <i class="bi bi-arrow-left"></i> Voltar para candidaturas
+    </a>
+    <div class="detail-card">
+        <header class="detail-header">
+            <div class="company-logo"><i class="bi bi-send"></i></div>
+            <div>
+                <h1>Nova candidatura</h1>
+                <p>Registre uma candidatura já feita para uma vaga cadastrada.</p>
+            </div>
+        </header>
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            {% if not form.fields.vaga.queryset.exists %}
+                <div class="alert alert-warning">
+                    Não há vagas disponíveis para registrar uma candidatura.
+                    <a href="{% url 'vagas:cadastrar' %}" class="alert-link">Cadastrar vaga</a>
+                </div>
+            {% endif %}
+            {{ form|crispy }}
+            <p class="application-disclaimer">O registro é apenas para acompanhamento e não envia uma candidatura à empresa.</p>
+            <div class="detail-actions">
+                <button type="submit" class="btn btn-primary-custom" {% if not form.fields.vaga.queryset.exists %}disabled{% endif %}>
+                    <i class="bi bi-check-lg"></i> Registrar candidatura
+                </button>
+                <a href="{% url 'vagas:candidaturas' %}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

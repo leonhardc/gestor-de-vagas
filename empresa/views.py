@@ -4,8 +4,8 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from empresa.models import Vaga
 from django.contrib import messages
-from .forms import VagaForm, EmpresaForm
-from .models import Empresa
+from .forms import VagaForm, EmpresaForm, CandidaturaForm, NovaCandidaturaForm
+from .models import Empresa, Candidatura
 from usuario.models import Usuario
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -28,6 +28,9 @@ def lista_vagas(request, explorar=False):
         ).select_related("empresa").order_by("empresa__nome", "-data_cadastro")
         total_vagas = vagas.count()
         total_favoritas = vagas.filter(salva_por=usuario).count()
+        total_candidaturas = Candidatura.objects.filter(
+            usuario=usuario, vaga__empresa__usuario=usuario,
+        ).count()
         if somente_salvas:
             vagas = vagas.filter(salva_por=usuario)
         vagas = vagas.prefetch_related(
@@ -42,6 +45,7 @@ def lista_vagas(request, explorar=False):
         vagas = Vaga.objects.none()
         total_vagas = 0
         total_favoritas = 0
+        total_candidaturas = 0
 
     return render(
         request,
@@ -50,6 +54,7 @@ def lista_vagas(request, explorar=False):
             "vagas": vagas,
             "total_vagas": total_vagas,
             "total_favoritas": total_favoritas,
+            "total_candidaturas": total_candidaturas,
             "somente_salvas": somente_salvas,
             "explorar": explorar,
             "modelos_de_trabalho": modelo_de_trabalho_choices,
@@ -88,7 +93,83 @@ def detalhes_vaga(request, pk):
         pk=pk,
         empresa__usuario__user=request.user,
     )
-    return render(request, "vagas/detalhes_vaga.html", {"vaga": vaga})
+    candidatura = Candidatura.objects.filter(vaga=vaga, usuario__user=request.user).first()
+    return render(request, "vagas/detalhes_vaga.html", {
+        "vaga": vaga,
+        "candidatura": candidatura,
+    })
+
+
+@login_required
+@require_POST
+def registrar_candidatura(request, pk):
+    vaga = get_object_or_404(
+        Vaga.objects.select_related("empresa__usuario"),
+        pk=pk,
+        empresa__usuario__user=request.user,
+    )
+    Candidatura.objects.get_or_create(
+        vaga=vaga,
+        usuario=vaga.empresa.usuario,
+        defaults={"status": "pendente"},
+    )
+    return redirect("vagas:candidaturas")
+
+
+@login_required
+def lista_candidaturas(request):
+    candidaturas = Candidatura.objects.filter(
+        usuario__user=request.user,
+        vaga__empresa__usuario__user=request.user,
+    ).select_related("vaga__empresa").order_by("-aplicado_em", "-pk")
+    return render(request, "candidaturas/lista.html", {
+        "candidaturas": candidaturas,
+        "candidaturas_ativa": True,
+    })
+
+
+@login_required
+def nova_candidatura(request):
+    form = NovaCandidaturaForm(
+        request.POST if request.method == "POST" else None,
+        user=request.user,
+    )
+    if request.method == "POST" and form.is_valid():
+        vaga = form.cleaned_data["vaga"]
+        _, criada = Candidatura.objects.get_or_create(
+            vaga=vaga,
+            usuario=vaga.empresa.usuario,
+            defaults={"status": "pendente"},
+        )
+        if criada:
+            return redirect("vagas:candidaturas")
+        form.add_error("vaga", "Esta vaga já possui uma candidatura cadastrada.")
+    return render(request, "candidaturas/nova.html", {
+        "form": form,
+        "candidaturas_ativa": True,
+    })
+
+
+@login_required
+def editar_candidatura(request, pk):
+    candidatura = get_object_or_404(
+        Candidatura.objects.select_related("vaga__empresa"),
+        pk=pk,
+        usuario__user=request.user,
+        vaga__empresa__usuario__user=request.user,
+    )
+    form = CandidaturaForm(
+        request.POST if request.method == "POST" else None,
+        instance=candidatura,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("vagas:candidaturas")
+    return render(request, "candidaturas/editar.html", {
+        "form": form,
+        "candidatura": candidatura,
+        "candidaturas_ativa": True,
+    })
 
 
 @login_required

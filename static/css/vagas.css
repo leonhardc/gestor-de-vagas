@@ -105,6 +105,19 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
 .detail-section h2 { margin-bottom: 12px; font-size: 16px; font-weight: 800; }
 .detail-section p { color: #59657b; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
 .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); }
+.application-disclaimer { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+.application-card { overflow-wrap: anywhere; }
+.application-card .company-logo { width: 40px; height: 40px; flex-basis: 40px; font-size: 16px; }
+.application-card .job-meta { margin: 15px 0; }
+.application-status { padding: 7px 11px; border-radius: 20px; color: #46516a; background: #f0f3f9; font-size: 12px; font-weight: 700; }
+.application-status[data-status="pendente"] { color: #775500; background: #fff0c2; }
+.application-status[data-status="aprovado"] { color: #0e6940; background: #e5f6ec; }
+.application-status[data-status="rejeitado"] { color: #a22325; background: #fae6e5; }
+.application-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; border-top: 1px solid #f0f2f6; }
+.application-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.application-form { margin-top: 28px; }
+.application-form .form-label { color: #46516a; font-size: 12px; font-weight: 700; }
+.application-form .form-control, .application-form .form-select { border-color: #e9edf4; border-radius: 7px; color: #59657b; font-size: 13px; }
 .empty-state, .empty-filter { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 55px 20px; border: 1px dashed #dfe4ef; border-radius: 12px; background: #fff; text-align: center; }
 .empty-icon { width: 55px; height: 55px; display: grid; place-items: center; margin-bottom: 15px; border-radius: 16px; color: var(--primary); background: #eff1ff; font-size: 23px; }
 .empty-state h3 { margin: 0; color: #26334e; font-size: 16px; font-weight: 800; }

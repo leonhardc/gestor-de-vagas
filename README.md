@@ -10,3 +10,6 @@ Após configurar o banco de dados, aplique as migrações com `python manage.py 
 Na página inicial, use o ícone de marcador para salvar ou remover uma vaga; as
 vagas salvas ficam disponíveis no menu **Vagas salvas**.
 Em **Explorar vagas**, busque e filtre as vagas cadastradas na sua conta.
+Nos detalhes de uma vaga ou em **Minhas candidaturas**, registre uma candidatura
+já feita externamente. Acompanhe a lista e atualize o status e as notas. O
+registro não envia dados à empresa.

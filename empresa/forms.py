@@ -10,7 +10,41 @@ from crispy_forms.layout import (
     HTML,
 )
 
-from .models import Vaga, Empresa
+from .constants import status_choices
+from .models import Vaga, Empresa, Candidatura
+
+
+class VagaCandidaturaChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, vaga):
+        return f"{vaga.titulo} — {vaga.empresa.nome}"
+
+
+class NovaCandidaturaForm(forms.Form):
+    vaga = VagaCandidaturaChoiceField(
+        queryset=Vaga.objects.none(),
+        label="Vaga",
+        empty_label="Selecione uma vaga",
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["vaga"].queryset = (
+            Vaga.objects.filter(empresa__usuario__user=user)
+            .exclude(candidatura__usuario__user=user)
+            .select_related("empresa")
+            .order_by("empresa__nome", "titulo")
+        )
+
+
+class CandidaturaForm(forms.ModelForm):
+    status = forms.ChoiceField(choices=status_choices, label="Status")
+
+    class Meta:
+        model = Candidatura
+        fields = ["status", "notas"]
+        widgets = {
+            "notas": forms.Textarea(attrs={"rows": 4}),
+        }
 
 
 class EmpresaForm(forms.ModelForm):

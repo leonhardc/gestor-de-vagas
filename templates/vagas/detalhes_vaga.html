@@ -38,6 +38,18 @@
         </section>
 
         <div class="detail-actions">
+            {% if candidatura %}
+                <a href="{% url 'vagas:editar_candidatura' candidatura.pk %}" class="btn btn-primary-custom">
+                    <i class="bi bi-send-check"></i> Ver candidatura
+                </a>
+            {% else %}
+                <form method="post" action="{% url 'vagas:registrar_candidatura' vaga.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary-custom">
+                        <i class="bi bi-send"></i> Registrar candidatura
+                    </button>
+                </form>
+            {% endif %}
             <a href="{% url 'vagas:editar' vaga.pk %}" class="btn btn-primary-custom">
                 <i class="bi bi-pencil"></i> Editar vaga
             </a>
@@ -47,6 +59,7 @@
                 </a>
             {% endif %}
         </div>
+        <p class="application-disclaimer">O registro é apenas para acompanhamento e não envia uma candidatura à empresa.</p>
     </article>
 </section>
 {% endblock %}

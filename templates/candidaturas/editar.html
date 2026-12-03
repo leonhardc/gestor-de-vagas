@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Editar candidatura | VagaFlow{% endblock %}
+{% block breadcrumb %}Editar candidatura{% endblock %}
+
+{% block content %}
+<section class="job-detail">
+    <a href="{% url 'vagas:candidaturas' %}" class="detail-back">
+        <i class="bi bi-arrow-left"></i> Voltar para candidaturas
+    </a>
+    <div class="detail-card">
+        <header class="detail-header">
+            <div class="company-logo"><i class="bi bi-send-check"></i></div>
+            <div>
+                <h1>Editar candidatura</h1>
+                <p>{{ candidatura.vaga.titulo }} — {{ candidatura.vaga.empresa.nome }}</p>
+            </div>
+        </header>
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            {{ form|crispy }}
+            <div class="detail-actions">
+                <button type="submit" class="btn btn-primary-custom">
+                    <i class="bi bi-check-lg"></i> Salvar alterações
+                </button>
+                <a href="{% url 'vagas:candidaturas' %}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}
