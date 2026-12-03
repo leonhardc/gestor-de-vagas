@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}{% if item %}Editar{% else %}Adicionar{% endif %} {{ nome }} | VagaFlow{% endblock %}
+{% block breadcrumb %}Perfil profissional{% endblock %}
+
+{% block content %}
+<section class="job-detail">
+    <a href="{% url 'usuario:minha_conta' %}#{{ tipo }}" class="detail-back"><i class="bi bi-arrow-left"></i> Voltar para minha conta</a>
+    <div class="detail-card">
+        <header class="detail-header">
+            <div class="company-logo"><i class="bi bi-person-vcard"></i></div>
+            <div><h1>{% if item %}Editar{% else %}Adicionar{% endif %} {{ nome|lower }}</h1></div>
+        </header>
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            {{ form|crispy }}
+            <div class="detail-actions">
+                <button type="submit" class="btn btn-primary-custom"><i class="bi bi-check-lg"></i> Salvar</button>
+                <a href="{% url 'usuario:minha_conta' %}#{{ tipo }}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

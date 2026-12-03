@@ -1,6 +1,120 @@
-from django.shortcuts import redirect, render
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
-from .forms import FormLogin
+from django.http import Http404, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+
+from .forms import (
+    FormLogin, ContaForm, PerfilForm, AparenciaForm,
+    HabilidadeForm, IdiomaForm, ExperienciaForm, FormacaoForm,
+)
+from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica
+
+
+TIPOS_PERFIL = {
+    "habilidade": (Habilidade, HabilidadeForm, "Habilidade", "Habilidades"),
+    "idioma": (Idioma, IdiomaForm, "Idioma", "Idiomas"),
+    "experiencia": (ExperienciaProfissional, ExperienciaForm, "Experiência", "Experiências"),
+    "formacao": (FormacaoAcademica, FormacaoForm, "Formação", "Formações"),
+}
+
+
+def _tipo_perfil(tipo):
+    if tipo not in TIPOS_PERFIL:
+        raise Http404("Tipo de perfil não encontrado.")
+    return TIPOS_PERFIL[tipo]
+
+
+@login_required
+def configuracoes(request):
+    perfil = Usuario.objects.filter(user=request.user).first() or Usuario(user=request.user)
+    secao = request.POST.get("secao") if request.method == "POST" else None
+    formularios = {
+        "conta": ContaForm(request.POST if secao == "conta" else None, instance=request.user, prefix="conta"),
+        "senha": PasswordChangeForm(request.user, request.POST if secao == "senha" else None, prefix="senha"),
+        "aparencia": AparenciaForm(request.POST if secao == "aparencia" else None, instance=perfil, prefix="aparencia"),
+    }
+    formularios["senha"].fields["old_password"].widget.attrs.pop("autofocus", None)
+    if request.method == "POST":
+        if secao not in formularios:
+            return HttpResponseBadRequest("Seção de configuração inválida.")
+        form = formularios[secao]
+        if form.is_valid():
+            resultado = form.save()
+            if secao == "senha":
+                update_session_auth_hash(request, resultado)
+            messages.success(request, "Configurações salvas com sucesso.")
+            return redirect(f'{reverse("usuario:configuracoes")}#{secao}')
+
+    return render(request, "usuario/configuracoes.html", {
+        "formularios": formularios,
+        "configuracoes_ativa": True,
+    })
+
+
+@login_required
+def minha_conta(request):
+    perfil = Usuario.objects.filter(user=request.user).first() or Usuario(user=request.user)
+    form = PerfilForm(request.POST if request.method == "POST" else None, instance=perfil, prefix="perfil")
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Perfil profissional salvo com sucesso.")
+        return redirect(f'{reverse("usuario:minha_conta")}#perfil')
+
+    secoes_profissionais = [
+        {
+            "tipo": tipo,
+            "titulo": titulo,
+            "nome": nome,
+            "itens": modelo.objects.filter(usuario__user=request.user).order_by("pk"),
+        }
+        for tipo, (modelo, _, nome, titulo) in TIPOS_PERFIL.items()
+    ]
+    return render(request, "usuario/minha_conta.html", {
+        "form": form,
+        "secoes_profissionais": secoes_profissionais,
+        "minha_conta_ativa": True,
+    })
+
+
+@login_required
+def editar_item_perfil(request, tipo, pk=None):
+    modelo, form_class, nome, _ = _tipo_perfil(tipo)
+    item = get_object_or_404(modelo, pk=pk, usuario__user=request.user) if pk is not None else None
+    form = form_class(request.POST if request.method == "POST" else None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        if item.pk is None:
+            item.usuario, _ = Usuario.objects.get_or_create(user=request.user)
+        item.save()
+        messages.success(request, "Registro salvo com sucesso.")
+        return redirect(f'{reverse("usuario:minha_conta")}#{tipo}')
+    return render(request, "usuario/item_perfil.html", {
+        "form": form,
+        "nome": nome,
+        "item": item,
+        "tipo": tipo,
+        "minha_conta_ativa": True,
+    })
+
+
+@login_required
+def excluir_item_perfil(request, tipo, pk):
+    modelo, _, nome, _ = _tipo_perfil(tipo)
+    item = get_object_or_404(modelo, pk=pk, usuario__user=request.user)
+    if request.method == "POST":
+        item.delete()
+        messages.success(request, "Registro removido com sucesso.")
+        return redirect(f'{reverse("usuario:minha_conta")}#{tipo}')
+    return render(request, "usuario/excluir_item_perfil.html", {
+        "item": item,
+        "nome": nome,
+        "tipo": tipo,
+        "minha_conta_ativa": True,
+    })
 
 # Função de autenticação personalizada que utiliza o usuário e senha fornecidos
 def authenticate(usuario, senha):

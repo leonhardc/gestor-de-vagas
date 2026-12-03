@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Minha conta | VagaFlow{% endblock %}
+{% block breadcrumb %}Minha conta{% endblock %}
+
+{% block content %}
+<section class="welcome-section">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> SUA CONTA</div>
+        <h1>Minha conta</h1>
+        <p class="welcome-subtitle">Gerencie seu perfil profissional, experiências e qualificações.</p>
+    </div>
+</section>
+
+{% for message in messages %}
+    <div class="alert {% if 'alert-error' in message.tags %}alert-danger{% elif 'alert-warning' in message.tags %}alert-warning{% elif 'alert-success' in message.tags %}alert-success{% else %}alert-info{% endif %}" role="status">{{ message }}</div>
+{% endfor %}
+
+<section class="detail-card settings-card" id="perfil">
+    <h2><i class="bi bi-person-vcard"></i> Perfil profissional</h2>
+    <p>Atualize sua biografia, escolaridade e links profissionais.</p>
+    <form method="post" class="application-form">
+        {% csrf_token %}
+        {{ form|crispy }}
+        <button type="submit" class="btn btn-primary-custom">Salvar perfil</button>
+    </form>
+</section>
+
+<section class="settings-professional">
+    <div class="section-heading">
+        <div>
+            <h2>Experiência e qualificações</h2>
+            <p>Organize as informações do seu perfil profissional.</p>
+        </div>
+    </div>
+    <div class="settings-grid">
+        {% for secao in secoes_profissionais %}
+            <section class="detail-card settings-card" id="{{ secao.tipo }}">
+                <div class="settings-card-heading">
+                    <h2>{{ secao.titulo }}</h2>
+                    <a href="{% url 'usuario:adicionar_item_perfil' secao.tipo %}" class="btn btn-outline-primary btn-sm job-action">
+                        <i class="bi bi-plus-lg"></i> Adicionar
+                    </a>
+                </div>
+                <div class="settings-items">
+                    {% for item in secao.itens %}
+                        <article class="settings-item">
+                            <div>
+                                {% if secao.tipo == "habilidade" or secao.tipo == "idioma" %}
+                                    <strong>{{ item.nome }}</strong>
+                                    {% if item.nivel %}<span>{{ item.get_nivel_display }}</span>{% endif %}
+                                {% elif secao.tipo == "experiencia" %}
+                                    <strong>{{ item.cargo }}</strong><span>{{ item.empresa }}</span>
+                                {% else %}
+                                    <strong>{{ item.curso }}</strong><span>{{ item.instituicao }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="settings-item-actions">
+                                <a href="{% url 'usuario:editar_item_perfil' secao.tipo item.pk %}" class="btn btn-outline-primary btn-sm job-action" aria-label="Editar {{ secao.nome }}">Editar</a>
+                                <a href="{% url 'usuario:excluir_item_perfil' secao.tipo item.pk %}" class="btn btn-outline-primary btn-sm job-action" aria-label="Excluir {{ secao.nome }}">Excluir</a>
+                            </div>
+                        </article>
+                    {% empty %}
+                        <p>Nenhum registro cadastrado.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

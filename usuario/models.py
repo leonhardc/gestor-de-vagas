@@ -17,6 +17,12 @@ class Usuario(models.Model):
     foto_perfil = models.ImageField(upload_to='fotos_perfil/', blank=True, null=True, verbose_name="Foto de Perfil")
     curriculum = models.FileField(upload_to='curriculos/', blank=True, null=True, verbose_name="Currículo")
     bio = models.TextField(blank=True, null=True, verbose_name="Biografia")
+    tema = models.CharField(
+        max_length=10,
+        choices=[("sistema", "Sistema"), ("claro", "Claro"), ("escuro", "Escuro")],
+        default="sistema",
+        verbose_name="Tema",
+    )
     data_cadastro = models.DateTimeField(auto_now_add=True, verbose_name="Data de Cadastro")
     data_atualizacao = models.DateTimeField(auto_now=True, verbose_name="Data de Atualização")
 

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Excluir {{ nome }} | VagaFlow{% endblock %}
+{% block breadcrumb %}Perfil profissional{% endblock %}
+
+{% block content %}
+<section class="job-detail">
+    <a href="{% url 'usuario:minha_conta' %}#{{ tipo }}" class="detail-back"><i class="bi bi-arrow-left"></i> Voltar para minha conta</a>
+    <div class="detail-card">
+        <header class="detail-header">
+            <div class="company-logo"><i class="bi bi-trash"></i></div>
+            <div><h1>Excluir {{ nome|lower }}</h1></div>
+        </header>
+        <div class="detail-section">
+            <p>Esta ação removerá o seguinte registro do seu perfil:</p>
+            <p><strong>
+                {% if tipo == "habilidade" or tipo == "idioma" %}{{ item.nome }}
+                {% elif tipo == "experiencia" %}{{ item.cargo }} — {{ item.empresa }}
+                {% else %}{{ item.curso }} — {{ item.instituicao }}{% endif %}
+            </strong></p>
+        </div>
+        <form method="post" class="detail-actions">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Confirmar exclusão</button>
+            <a href="{% url 'usuario:minha_conta' %}#{{ tipo }}" class="btn btn-outline-secondary">Cancelar</a>
+        </form>
+    </div>
+</section>
+{% endblock %}

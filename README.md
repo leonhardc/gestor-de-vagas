@@ -13,3 +13,6 @@ Em **Explorar vagas**, busque e filtre as vagas cadastradas na sua conta.
 Nos detalhes de uma vaga ou em **Minhas candidaturas**, registre uma candidatura
 já feita externamente. Acompanhe a lista e atualize o status e as notas. O
 registro não envia dados à empresa.
+Em **Configurações**, edite dados da conta, senha e tema. Em **Minha conta**,
+edite o perfil profissional e adicione, edite ou remova habilidades, idiomas,
+experiências e formações.

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Configurações | VagaFlow{% endblock %}
+{% block breadcrumb %}Configurações{% endblock %}
+
+{% block content %}
+<section class="welcome-section">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> SUA CONTA</div>
+        <h1>Configurações</h1>
+        <p class="welcome-subtitle">Gerencie seus dados, sua senha e a aparência da aplicação.</p>
+    </div>
+</section>
+
+{% for message in messages %}
+    <div class="alert {% if 'alert-error' in message.tags %}alert-danger{% elif 'alert-warning' in message.tags %}alert-warning{% elif 'alert-success' in message.tags %}alert-success{% else %}alert-info{% endif %}" role="status">{{ message }}</div>
+{% endfor %}
+
+<div class="settings-grid settings-stack">
+    <section class="detail-card settings-card" id="conta">
+        <h2><i class="bi bi-person"></i> Dados da conta</h2>
+        <p>Atualize seu nome e e-mail.</p>
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            <input type="hidden" name="secao" value="conta">
+            {{ formularios.conta|crispy }}
+            <button type="submit" class="btn btn-primary-custom">Salvar dados</button>
+        </form>
+    </section>
+
+    <section class="detail-card settings-card" id="senha">
+        <h2><i class="bi bi-shield-lock"></i> Alterar senha</h2>
+        <p>Informe sua senha atual para definir uma nova.</p>
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            <input type="hidden" name="secao" value="senha">
+            {{ formularios.senha|crispy }}
+            <button type="submit" class="btn btn-primary-custom">Alterar senha</button>
+        </form>
+    </section>
+
+    <section class="detail-card settings-card" id="aparencia">
+        <h2><i class="bi bi-palette"></i> Aparência</h2>
+        <p>Escolha o tema da aplicação ou use a preferência do dispositivo.</p>
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            <input type="hidden" name="secao" value="aparencia">
+            {{ formularios.aparencia|crispy }}
+            <button type="submit" class="btn btn-primary-custom">Salvar aparência</button>
+        </form>
+    </section>
+</div>
+
+{% endblock %}
