@@ -115,3 +115,14 @@ class Telefone(models.Model):
 
     def __str__(self):
         return self.numero
+
+
+class Notificacao(models.Model):
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notificacoes")
+    mensagem = models.TextField()
+    criada_em = models.DateTimeField(auto_now_add=True)
+    lida = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-criada_em", "-pk"]
+        indexes = [models.Index(fields=["usuario", "lida"])]

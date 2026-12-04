@@ -17,11 +17,17 @@ o andamento de cada candidatura.
   sugestões, mas também aceitam nomes personalizados.
 - Configurações de dados da conta, senha e aparência, com temas claro, escuro
   ou conforme o dispositivo.
+- Notificações no ícone de sino para cadastros e atualizações de empresas,
+  vagas, candidaturas e perfil profissional, além de vagas salvas. A lista
+  permite marcar todas como lidas.
 
 As vagas exibidas em **Explorar vagas** são as cadastradas na própria conta;
 não há integração com plataformas externas de vagas. As candidaturas também são
 registros manuais: a aplicação não envia candidaturas ou dados às empresas.
 Cada usuário pode registrar uma candidatura por vaga.
+As notificações são geradas quando esses registros são salvos pelo Django;
+atualizações diretas no banco ou operações em lote não geram eventos. O sino
+é atualizado ao carregar ou atualizar uma página.
 
 ## Tecnologias
 

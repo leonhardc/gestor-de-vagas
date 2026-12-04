@@ -35,7 +35,7 @@
 
             <div class="sidebar-label">MENU PRINCIPAL</div>
             <nav class="sidebar-nav">
-                <a class="nav-link{% if not explorar and not candidaturas_ativa and not configuracoes_ativa and not minha_conta_ativa and request.GET.salvas != '1' %} active{% endif %}" href="{% url 'vagas:listar' %}">
+                <a class="nav-link{% if not explorar and not candidaturas_ativa and not configuracoes_ativa and not minha_conta_ativa and not notificacoes_ativa and request.GET.salvas != '1' %} active{% endif %}" href="{% url 'vagas:listar' %}">
                     <i class="bi bi-grid-1x2"></i><span>Visão geral</span>
                 </a>
                 <a class="nav-link{% if explorar %} active{% endif %}" href="{% url 'vagas:explorar' %}">
@@ -71,9 +71,11 @@
                     <strong>{% block breadcrumb %}Visão geral{% endblock %}</strong>
                 </div>
                 <div class="topbar-actions">
-                    <button class="icon-button" type="button" aria-label="Notificações">
-                        <i class="bi bi-bell"></i><span class="notification-dot"></span>
-                    </button>
+                    {% if user.is_authenticated %}
+                    <a class="icon-button" href="{% url 'usuario:notificacoes' %}" aria-label="Notificações{% if notificacoes_nao_lidas %}: {{ notificacoes_nao_lidas }} não lidas{% endif %}">
+                        <i class="bi bi-bell"></i>{% if notificacoes_nao_lidas %}<span class="notification-dot" aria-hidden="true"></span>{% endif %}
+                    </a>
+                    {% endif %}
                     {% if user.is_authenticated %}<a class="user-profile" href="{% url 'usuario:minha_conta' %}" aria-label="Minha conta">{% else %}<div class="user-profile">{% endif %}
                         <div class="avatar">{% if user.is_authenticated %}{{ user.username|slice:":1"|upper }}{% else %}U{% endif %}</div>
                         <div class="user-info">

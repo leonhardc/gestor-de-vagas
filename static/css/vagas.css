@@ -37,6 +37,14 @@ a { text-decoration: none; }
 .topbar-actions { gap: 25px; }
 .icon-button { position: relative; border: 0; background: none; color: #788399; font-size: 19px; }
 .notification-dot { position: absolute; top: 1px; right: 0; width: 7px; height: 7px; border: 1px solid white; border-radius: 50%; background: #f17b83; }
+.notification-list { display: grid; gap: 12px; }
+.notification-card { display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; }
+.notification-unread { border-color: #b7c1ff; }
+.notification-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; color: var(--primary); background: #eff1ff; }
+.notification-card p { margin: 0 0 5px; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.notification-card time, .notification-pagination { color: var(--muted); font-size: 11px; }
+.notification-label { margin-left: 8px; color: var(--primary); font-size: 11px; font-weight: 700; }
+.notification-pagination { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
 .user-profile { gap: 10px; text-decoration: none; }
 .avatar { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #4d5fd1; background: #e9ecff; font-weight: 700; font-size: 13px; }
 .user-info { display: grid; gap: 2px; }
@@ -191,6 +199,7 @@ html[data-theme="escuro"] .empty-state,
 html[data-theme="escuro"] .empty-filter,
 html[data-theme="escuro"] .save-button,
 html[data-theme="escuro"] .register-card { background: var(--surface); border-color: var(--line); }
+html[data-theme="escuro"] .notification-unread { border-color: #8395e6; }
 html[data-theme="escuro"] .sidebar-help,
 html[data-theme="escuro"] .help-box { background: #293650; border-color: #46577a; }
 html[data-theme="escuro"] .register-section { background: var(--canvas); }
@@ -226,6 +235,7 @@ html[data-theme="escuro"] .sidebar-bottom > .nav-link.active,
 html[data-theme="escuro"] .sidebar-nav .nav-link:hover,
 html[data-theme="escuro"] .sidebar-bottom > .nav-link:hover { color: var(--primary); background: #344164; }
 html[data-theme="escuro"] .company-logo,
+html[data-theme="escuro"] .notification-icon,
 html[data-theme="escuro"] .avatar,
 html[data-theme="escuro"] .help-icon { color: var(--primary); background: #344164; }
 html[data-theme="escuro"] .job-card-footer,

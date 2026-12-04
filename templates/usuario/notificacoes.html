@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Notificações | VagaFlow{% endblock %}
+{% block breadcrumb %}Notificações{% endblock %}
+
+{% block content %}
+<section class="welcome-section">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> SUA CONTA</div>
+        <h1>Notificações</h1>
+        <p class="welcome-subtitle">Acompanhe as atualizações dos seus registros.</p>
+    </div>
+    {% if notificacoes_nao_lidas %}
+        <form method="post" action="{% url 'usuario:marcar_notificacoes_lidas' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary-custom">Marcar todas como lidas</button>
+        </form>
+    {% endif %}
+</section>
+
+<div class="notification-list">
+    {% for notificacao in pagina %}
+        <article class="detail-card notification-card{% if not notificacao.lida %} notification-unread{% endif %}">
+            <div class="notification-icon"><i class="bi bi-bell{% if not notificacao.lida %}-fill{% endif %}" aria-hidden="true"></i></div>
+            <div>
+                <p>{{ notificacao.mensagem }}</p>
+                <time datetime="{{ notificacao.criada_em|date:'c' }}">{{ notificacao.criada_em|date:"d/m/Y H:i" }}</time>
+                {% if not notificacao.lida %}<span class="notification-label">Não lida</span>{% endif %}
+            </div>
+        </article>
+    {% empty %}
+        <div class="empty-state"><div class="empty-icon"><i class="bi bi-bell"></i></div><h3>Nenhuma notificação ainda</h3></div>
+    {% endfor %}
+</div>
+{% if pagina.has_other_pages %}
+    <nav class="notification-pagination" aria-label="Páginas de notificações">
+        {% if pagina.has_previous %}<a class="btn btn-outline-primary btn-sm job-action" href="?page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="btn btn-outline-primary btn-sm job-action" href="?page={{ pagina.next_page_number }}">Próxima</a>{% endif %}
+    </nav>
+{% endif %}
+{% endblock %}

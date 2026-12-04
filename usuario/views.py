@@ -3,15 +3,18 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
+from django.core.paginator import Paginator
+from django.db import transaction
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from .forms import (
     FormLogin, ContaForm, PerfilForm, AparenciaForm,
     HabilidadeForm, IdiomaForm, ExperienciaForm, FormacaoForm,
 )
-from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica
+from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao
 
 
 TIPOS_PERFIL = {
@@ -29,6 +32,7 @@ def _tipo_perfil(tipo):
 
 
 @login_required
+@transaction.atomic
 def configuracoes(request):
     perfil = Usuario.objects.filter(user=request.user).first() or Usuario(user=request.user)
     secao = request.POST.get("secao") if request.method == "POST" else None
@@ -56,6 +60,7 @@ def configuracoes(request):
 
 
 @login_required
+@transaction.atomic
 def minha_conta(request):
     perfil = Usuario.objects.filter(user=request.user).first() or Usuario(user=request.user)
     form = PerfilForm(request.POST if request.method == "POST" else None, instance=perfil, prefix="perfil")
@@ -81,6 +86,7 @@ def minha_conta(request):
 
 
 @login_required
+@transaction.atomic
 def editar_item_perfil(request, tipo, pk=None):
     modelo, form_class, nome, _ = _tipo_perfil(tipo)
     item = get_object_or_404(modelo, pk=pk, usuario__user=request.user) if pk is not None else None
@@ -115,6 +121,23 @@ def excluir_item_perfil(request, tipo, pk):
         "tipo": tipo,
         "minha_conta_ativa": True,
     })
+
+
+@login_required
+def lista_notificacoes(request):
+    itens = Notificacao.objects.filter(usuario=request.user)
+    pagina = Paginator(itens, 20).get_page(request.GET.get("page"))
+    return render(request, "usuario/notificacoes.html", {
+        "pagina": pagina,
+        "notificacoes_ativa": True,
+    })
+
+
+@login_required
+@require_POST
+def marcar_notificacoes_lidas(request):
+    Notificacao.objects.filter(usuario=request.user, lida=False).update(lida=True)
+    return redirect("usuario:notificacoes")
 
 # Função de autenticação personalizada que utiliza o usuário e senha fornecidos
 def authenticate(usuario, senha):

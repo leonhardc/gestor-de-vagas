@@ -1,8 +1,10 @@
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica
+from empresa.models import Candidatura, Empresa, Vaga
+from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao
 
 
 class ConfiguracoesTests(TestCase):
@@ -259,3 +261,129 @@ class ItensPerfilTests(TestCase):
                 )
                 item.refresh_from_db()
                 self.assertEqual(item.nivel, nivel)
+
+
+class NotificacoesTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="candidato")
+        self.perfil = Usuario.objects.create(user=self.user)
+        self.empresa = Empresa.objects.create(
+            usuario=self.perfil, nome="Empresa", cnpj="123", endereco="Rua",
+        )
+        self.vaga = Vaga.objects.create(empresa=self.empresa, titulo="Vaga Python")
+        self.outro = User.objects.create_user(username="outro")
+        Notificacao.objects.all().delete()
+        self.client.force_login(self.user)
+        self.url = reverse("usuario:notificacoes")
+        self.marcar_url = reverse("usuario:marcar_notificacoes_lidas")
+
+    def test_notificacoes_de_criacao_e_atualizacao_dos_registros(self):
+        registros = [
+            (self.empresa, "Empresa", "nome"),
+            (self.vaga, "Vaga", "titulo"),
+            (Candidatura.objects.create(usuario=self.perfil, vaga=self.vaga, status="pendente"), "Candidatura", "status"),
+            (Habilidade.objects.create(usuario=self.perfil, nome="Python"), "Habilidade", "nome"),
+            (Idioma.objects.create(usuario=self.perfil, nome="Inglês"), "Idioma", "nome"),
+            (ExperienciaProfissional.objects.create(usuario=self.perfil, empresa="Empresa", cargo="Dev"), "Experiência", "cargo"),
+            (FormacaoAcademica.objects.create(usuario=self.perfil, instituicao="Faculdade", curso="Computação"), "Formação", "curso"),
+        ]
+        self.assertEqual(Notificacao.objects.filter(usuario=self.user).count(), 5)
+        for registro, tipo, campo in registros:
+            with self.subTest(tipo=tipo):
+                setattr(registro, campo, "aprovado" if tipo == "Candidatura" else "Alterado")
+                registro.save()
+                self.assertTrue(Notificacao.objects.filter(
+                    usuario=self.user, mensagem__startswith=f"{tipo} atualizada"
+                ).exists())
+        self.assertEqual(Notificacao.objects.filter(usuario=self.user, lida=False).count(), 12)
+
+    def test_perfil_notifica_alteracao_mas_nao_aparencia(self):
+        self.perfil.tema = "escuro"
+        self.perfil.save()
+        self.assertFalse(Notificacao.objects.exists())
+        self.perfil.bio = "Perfil atualizado"
+        self.perfil.save()
+        self.assertEqual(Notificacao.objects.get().mensagem, "Perfil profissional atualizado.")
+        self.perfil.bio = "Não salvo"
+        self.perfil.tema = "claro"
+        self.perfil.save(update_fields=["tema"])
+        self.assertEqual(Notificacao.objects.count(), 1)
+
+    def test_cadastro_de_perfil_empresa_e_vaga(self):
+        outra_conta = User.objects.create_user(username="nova-conta")
+        perfil = Usuario.objects.create(user=outra_conta)
+        empresa = Empresa.objects.create(usuario=perfil, nome="Nova empresa", cnpj="456", endereco="Rua")
+        Vaga.objects.create(empresa=empresa, titulo="Nova vaga")
+        mensagens = list(Notificacao.objects.filter(usuario=outra_conta).values_list("mensagem", flat=True))
+        self.assertIn("Perfil profissional cadastrado.", mensagens)
+        self.assertIn("Empresa cadastrada: Nova empresa.", mensagens)
+        self.assertIn("Vaga cadastrada: Nova vaga.", mensagens)
+        self.assertFalse(Notificacao.objects.filter(usuario=self.user).exists())
+
+    def test_fluxo_candidatura_e_vaga_salva_sem_duplicatas(self):
+        registrar = reverse("vagas:registrar_candidatura", args=[self.vaga.pk])
+        self.client.post(registrar)
+        self.client.post(registrar)
+        candidatura = Candidatura.objects.get(usuario=self.perfil, vaga=self.vaga)
+        self.assertEqual(Notificacao.objects.filter(mensagem__startswith="Candidatura registrada").count(), 1)
+        self.client.post(reverse("vagas:editar_candidatura", args=[candidatura.pk]), {
+            "status": "aprovado", "notas": "Entrevista",
+        })
+        self.assertTrue(Notificacao.objects.filter(mensagem__startswith="Candidatura atualizada").exists())
+        salvar = reverse("vagas:salvar", args=[self.vaga.pk])
+        self.client.post(salvar, {"acao": "salvar"})
+        self.client.post(salvar, {"acao": "salvar"})
+        self.assertEqual(Notificacao.objects.filter(mensagem__startswith="Vaga salva").count(), 1)
+        self.assertContains(self.client.get(reverse("vagas:listar")), "3 não lidas")
+
+    def test_leitura_manual_e_isolamento(self):
+        propria = Notificacao.objects.create(usuario=self.user, mensagem="Mensagem própria")
+        alheia = Notificacao.objects.create(usuario=self.outro, mensagem="Mensagem alheia")
+        pagina = self.client.get(self.url)
+        self.assertContains(pagina, "Mensagem própria")
+        self.assertNotContains(pagina, "Mensagem alheia")
+        self.assertContains(pagina, "1 não lidas")
+        propria.refresh_from_db()
+        self.assertFalse(propria.lida)
+        self.assertEqual(self.client.get(self.marcar_url).status_code, 405)
+        client_csrf = Client(enforce_csrf_checks=True)
+        client_csrf.force_login(self.user)
+        self.assertEqual(client_csrf.post(self.marcar_url).status_code, 403)
+        self.assertRedirects(self.client.post(self.marcar_url), self.url)
+        propria.refresh_from_db()
+        alheia.refresh_from_db()
+        self.assertTrue(propria.lida)
+        self.assertFalse(alheia.lida)
+        pagina = self.client.get(self.url)
+        self.assertNotContains(pagina, 'class="notification-dot"')
+        self.assertContains(pagina, "Mensagem própria")
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(self.url), f'{reverse("usuario:login")}?next={self.url}',
+            fetch_redirect_response=False,
+        )
+        self.assertRedirects(
+            self.client.post(self.marcar_url), f'{reverse("usuario:login")}?next={self.marcar_url}',
+            fetch_redirect_response=False,
+        )
+
+    def test_estado_vazio_e_mensagem_escapada(self):
+        self.assertContains(self.client.get(self.url), "Nenhuma notificação ainda")
+        Notificacao.objects.create(usuario=self.user, mensagem="<script>teste</script>")
+        pagina = self.client.get(self.url)
+        self.assertContains(pagina, "&lt;script&gt;teste&lt;/script&gt;")
+        self.assertNotContains(pagina, "<script>teste</script>")
+
+    def test_paginacao_e_rollback_dos_eventos(self):
+        for indice in range(21):
+            Notificacao.objects.create(usuario=self.user, mensagem=f"Evento {indice}")
+        pagina = self.client.get(self.url)
+        self.assertEqual(len(pagina.context["pagina"]), 20)
+        self.assertContains(pagina, "Evento 20")
+        self.assertNotContains(pagina, "Evento 0")
+        self.assertContains(self.client.get(self.url + "?page=2"), "Evento 0")
+        with self.assertRaisesMessage(ValueError, "rollback"):
+            with transaction.atomic():
+                Vaga.objects.create(empresa=self.empresa, titulo="Vaga revertida")
+                raise ValueError("rollback")
+        self.assertFalse(Notificacao.objects.filter(mensagem__contains="Vaga revertida").exists())

@@ -1,5 +1,6 @@
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.db.models import Prefetch
+from django.db import transaction
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from empresa.models import Vaga
@@ -65,6 +66,7 @@ def lista_vagas(request, explorar=False):
 
 @login_required
 @require_POST
+@transaction.atomic
 def salvar_vaga(request, pk):
     vaga = get_object_or_404(
         Vaga.objects.select_related("empresa__usuario"),
@@ -102,6 +104,7 @@ def detalhes_vaga(request, pk):
 
 @login_required
 @require_POST
+@transaction.atomic
 def registrar_candidatura(request, pk):
     vaga = get_object_or_404(
         Vaga.objects.select_related("empresa__usuario"),
@@ -129,6 +132,7 @@ def lista_candidaturas(request):
 
 
 @login_required
+@transaction.atomic
 def nova_candidatura(request):
     form = NovaCandidaturaForm(
         request.POST if request.method == "POST" else None,
@@ -151,6 +155,7 @@ def nova_candidatura(request):
 
 
 @login_required
+@transaction.atomic
 def editar_candidatura(request, pk):
     candidatura = get_object_or_404(
         Candidatura.objects.select_related("vaga__empresa"),
@@ -173,6 +178,7 @@ def editar_candidatura(request, pk):
 
 
 @login_required
+@transaction.atomic
 def editar_vaga(request, pk):
     vaga = get_object_or_404(
         Vaga.objects.select_related("empresa__usuario"),
@@ -192,6 +198,7 @@ def editar_vaga(request, pk):
 
 
 @login_required
+@transaction.atomic
 def cadastrar_empresa(request):
     
     if request.method == "POST":
@@ -230,6 +237,7 @@ def cadastrar_empresa(request):
 
 
 @login_required
+@transaction.atomic
 def cadastrar_vaga(request):
     try:
         usuario = Usuario.objects.get(user=request.user)
