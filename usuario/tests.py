@@ -1,10 +1,21 @@
+from datetime import timedelta
+import hashlib
+from io import BytesIO, StringIO
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+
 from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import transaction
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from empresa.models import Candidatura, Empresa, Vaga
-from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao
+from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao, LembretePeriodico, TelegramEstado, TelegramPedido
+from .management.commands.enviar_lembretes import MENSAGEM, TelegramError, enviar_telegram
+from .management.commands.iniciar_bot_telegram import coletar_pedidos, processar_pedidos, texto_notificacoes
 
 
 class ConfiguracoesTests(TestCase):
@@ -387,3 +398,229 @@ class NotificacoesTests(TestCase):
                 Vaga.objects.create(empresa=self.empresa, titulo="Vaga revertida")
                 raise ValueError("rollback")
         self.assertFalse(Notificacao.objects.filter(mensagem__contains="Vaga revertida").exists())
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:token_teste")
+class LembretesPeriodicosTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="candidato")
+        self.outro = User.objects.create_user(username="outro")
+        self.inativo = User.objects.create_user(username="inativo", is_active=False)
+        self.client.force_login(self.user)
+        self.inicio = timezone.now()
+
+    def executar(self, momento):
+        with patch("usuario.management.commands.enviar_lembretes.timezone.now", return_value=momento):
+            call_command("enviar_lembretes", stdout=StringIO(), stderr=StringIO())
+
+    @patch("usuario.management.commands.enviar_lembretes.enviar_telegram")
+    def test_lembretes_a_cada_48_horas_e_envio_por_usuario(self, enviar):
+        self.executar(self.inicio)
+        self.assertEqual(LembretePeriodico.objects.count(), 2)
+        LembretePeriodico.objects.filter(usuario=self.user).update(telegram_chat_id="123456")
+        self.executar(self.inicio + timedelta(hours=47, minutes=59))
+        self.assertFalse(Notificacao.objects.exists())
+        self.executar(self.inicio + timedelta(days=2))
+        self.assertEqual(Notificacao.objects.filter(usuario=self.user, mensagem=MENSAGEM).count(), 1)
+        self.assertEqual(Notificacao.objects.filter(usuario=self.outro, mensagem=MENSAGEM).count(), 1)
+        self.assertFalse(Notificacao.objects.filter(usuario=self.inativo).exists())
+        enviar.assert_called_once_with("123456", MENSAGEM)
+        self.assertFalse(Notificacao.objects.filter(telegram_pendente=True).exists())
+        self.assertContains(self.client.get(reverse("vagas:listar")), "1 não lidas")
+        self.executar(self.inicio + timedelta(days=2, minutes=1))
+        self.assertEqual(Notificacao.objects.count(), 2)
+        self.executar(self.inicio + timedelta(days=4))
+        self.assertEqual(Notificacao.objects.count(), 4)
+        self.assertEqual(enviar.call_count, 2)
+
+    @patch("usuario.management.commands.enviar_lembretes.enviar_telegram")
+    def test_falha_preserva_notificacao_e_reenvia_sem_duplicar(self, enviar):
+        LembretePeriodico.objects.create(
+            usuario=self.user, telegram_chat_id="123456", proximo_em=self.inicio,
+        )
+        LembretePeriodico.objects.create(
+            usuario=self.outro, telegram_chat_id="789012", proximo_em=self.inicio,
+        )
+        enviar.side_effect = [TelegramError("Falha de teste."), None]
+        with self.assertRaises(CommandError):
+            self.executar(self.inicio)
+        self.assertEqual(Notificacao.objects.count(), 2)
+        self.assertTrue(Notificacao.objects.get(usuario=self.user).telegram_pendente)
+        self.assertFalse(Notificacao.objects.get(usuario=self.outro).telegram_pendente)
+        enviar.side_effect = None
+        self.executar(self.inicio + timedelta(hours=1))
+        self.assertEqual(Notificacao.objects.count(), 2)
+        self.assertFalse(Notificacao.objects.filter(telegram_pendente=True).exists())
+        self.assertEqual(enviar.call_count, 3)
+
+    def test_configuracao_individual_validacao_e_cancelamento_pendente(self):
+        url = reverse("usuario:configuracoes")
+        self.assertContains(self.client.get(url), "ID do chat do Telegram")
+        self.assertFalse(LembretePeriodico.objects.exists())
+        resposta = self.client.post(url, {"secao": "telegram", "telegram-telegram_chat_id": "usuario"})
+        self.assertIn("telegram_chat_id", resposta.context["formularios"]["telegram"].errors)
+        self.assertRedirects(
+            self.client.post(url, {"secao": "telegram", "telegram-telegram_chat_id": "123456"}),
+            url + "#telegram",
+        )
+        self.assertEqual(LembretePeriodico.objects.get(usuario=self.user).telegram_chat_id, "123456")
+        pendente = Notificacao.objects.create(usuario=self.user, mensagem=MENSAGEM, telegram_pendente=True)
+        outra = Notificacao.objects.create(usuario=self.outro, mensagem=MENSAGEM, telegram_pendente=True)
+        self.assertRedirects(
+            self.client.post(url, {"secao": "telegram", "telegram-telegram_chat_id": ""}),
+            url + "#telegram",
+        )
+        pendente.refresh_from_db()
+        outra.refresh_from_db()
+        self.assertFalse(pendente.telegram_pendente)
+        self.assertTrue(outra.telegram_pendente)
+        self.assertEqual(LembretePeriodico.objects.get(usuario=self.user).telegram_chat_id, "")
+
+    @patch("usuario.telegram.urlopen")
+    def test_requisicao_telegram_e_erros_sem_expor_token(self, abrir):
+        abrir.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
+        enviar_telegram("123456", MENSAGEM)
+        requisicao = abrir.call_args.args[0]
+        self.assertEqual(requisicao.get_method(), "POST")
+        self.assertIn(b"chat_id=123456", requisicao.data)
+        self.assertEqual(abrir.call_args.kwargs["timeout"], 10)
+        abrir.side_effect = URLError("erro com 123:token_teste")
+        with self.assertRaises(TelegramError) as erro:
+            enviar_telegram("123456", MENSAGEM)
+        self.assertNotIn("token_teste", str(erro.exception))
+        abrir.side_effect = HTTPError("https://example.test/123:token_teste", 403, "erro", {}, BytesIO())
+        with self.assertRaisesMessage(TelegramError, "HTTP 403"):
+            enviar_telegram("123456", MENSAGEM)
+        abrir.side_effect = None
+        abrir.return_value.__enter__.return_value.read.return_value = b'{"ok": false}'
+        with self.assertRaises(TelegramError):
+            enviar_telegram("123456", MENSAGEM)
+
+    @override_settings(TELEGRAM_BOT_TOKEN="")
+    def test_token_ausente_preserva_pendente_e_reporta_erro(self):
+        LembretePeriodico.objects.create(
+            usuario=self.user, telegram_chat_id="123456", proximo_em=self.inicio,
+        )
+        self.assertContains(self.client.get(reverse("usuario:configuracoes")), "configurar o bot")
+        with self.assertRaises(CommandError):
+            self.executar(self.inicio)
+        self.assertTrue(Notificacao.objects.get(usuario=self.user).telegram_pendente)
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:token_teste")
+class BotTelegramTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="candidato")
+        self.outro = User.objects.create_user(username="outro")
+        LembretePeriodico.objects.create(usuario=self.user, telegram_chat_id="123456")
+        LembretePeriodico.objects.create(usuario=self.outro, telegram_chat_id="789012")
+        self.client.force_login(self.user)
+
+    @staticmethod
+    def update(update_id, chat_id, texto, tipo="private", remetente=None):
+        return {
+            "update_id": update_id,
+            "message": {
+                "chat": {"id": chat_id, "type": tipo},
+                "from": {"id": chat_id if remetente is None else remetente},
+                "text": texto,
+            },
+        }
+
+    @patch("usuario.management.commands.iniciar_bot_telegram.enviar_telegram")
+    @patch("usuario.management.commands.iniciar_bot_telegram.requisicao_telegram")
+    def test_pedido_retorna_apenas_nao_lidas_da_conta_e_nao_altera_leitura(self, receber, enviar):
+        propria = Notificacao.objects.create(usuario=self.user, mensagem="Vaga própria")
+        Notificacao.objects.create(usuario=self.user, mensagem="Lida", lida=True)
+        Notificacao.objects.create(usuario=self.outro, mensagem="Vaga de outra conta")
+        receber.return_value = [
+            self.update(1, 123456, "/notificacoes"),
+            self.update(2, 123456, "/notificacoes", tipo="group"),
+            self.update(3, 123456, "/notificacoes", remetente=789012),
+            self.update(4, 123456, "texto qualquer"),
+        ]
+        coletar_pedidos()
+        self.assertEqual(TelegramEstado.objects.get(pk=1).proximo_update, 5)
+        self.assertEqual(TelegramPedido.objects.count(), 1)
+        processar_pedidos(StringIO())
+        chat_id, resposta = enviar.call_args.args
+        self.assertEqual(chat_id, "123456")
+        self.assertIn("Vaga própria", resposta)
+        self.assertNotIn("Vaga de outra conta", resposta)
+        self.assertNotIn("Lida", resposta)
+        propria.refresh_from_db()
+        self.assertFalse(propria.lida)
+        self.assertFalse(TelegramPedido.objects.exists())
+
+    @patch("usuario.management.commands.iniciar_bot_telegram.enviar_telegram")
+    @patch("usuario.management.commands.iniciar_bot_telegram.requisicao_telegram")
+    def test_start_chat_desconhecido_e_conta_inativa(self, receber, enviar):
+        self.user.is_active = False
+        self.user.save()
+        receber.return_value = [
+            self.update(1, 555, "/start"),
+            self.update(2, 555, "/notificacoes"),
+            self.update(3, 123456, "/notificacoes"),
+        ]
+        coletar_pedidos()
+        processar_pedidos(StringIO())
+        respostas = [chamada.args for chamada in enviar.call_args_list]
+        self.assertIn("555", respostas[0][1])
+        self.assertIn("não está associado a uma conta ativa", respostas[1][1])
+        self.assertIn("não está associado a uma conta ativa", respostas[2][1])
+
+    @patch("usuario.management.commands.iniciar_bot_telegram.enviar_telegram")
+    @patch("usuario.management.commands.iniciar_bot_telegram.requisicao_telegram")
+    def test_falha_de_envio_e_tentativa_posterior_sem_bloquear_outros(self, receber, enviar):
+        receber.return_value = [self.update(1, 123456, "/notificacoes"), self.update(2, 789012, "/notificacoes")]
+        coletar_pedidos()
+        enviar.side_effect = [TelegramError("Falha de teste"), None]
+        saida = StringIO()
+        processar_pedidos(saida)
+        self.assertIn("Falha", saida.getvalue())
+        self.assertEqual(list(TelegramPedido.objects.values_list("update_id", flat=True)), [1])
+        enviar.side_effect = None
+        processar_pedidos(saida)
+        self.assertFalse(TelegramPedido.objects.exists())
+
+    @patch("usuario.management.commands.iniciar_bot_telegram.requisicao_telegram")
+    def test_offset_persistente_e_resposta_invalida(self, receber):
+        receber.return_value = [self.update(5, 123456, "/notificacoes")]
+        coletar_pedidos()
+        receber.return_value = [self.update(5, 123456, "/notificacoes")]
+        coletar_pedidos()
+        self.assertEqual(receber.call_args.args[1]["offset"], 6)
+        self.assertEqual(TelegramPedido.objects.count(), 1)
+        receber.return_value = [{"update_id": "inválido"}]
+        with self.assertRaises(TelegramError):
+            coletar_pedidos()
+        self.assertEqual(TelegramEstado.objects.get(pk=1).proximo_update, 6)
+
+    def test_limite_de_notificacoes_e_chat_nao_pode_ser_compartilhado(self):
+        for indice in range(12):
+            Notificacao.objects.create(usuario=self.user, mensagem=f"Evento {indice} " + "x" * 300)
+        resposta = texto_notificacoes(self.user)
+        self.assertIn("Notificações não lidas: 12", resposta)
+        self.assertIn("Evento 11", resposta)
+        self.assertNotIn("Evento 0 ", resposta)
+        self.assertIn("10 mais recentes", resposta)
+        self.assertLess(len(resposta), 4096)
+        self.client.force_login(self.outro)
+        pagina = self.client.post(reverse("usuario:configuracoes"), {
+            "secao": "telegram", "telegram-telegram_chat_id": "123456",
+        })
+        self.assertContains(pagina, "Este chat já está associado a outra conta.")
+        self.assertEqual(LembretePeriodico.objects.get(usuario=self.outro).telegram_chat_id, "789012")
+
+    def test_chat_desvinculado_nao_acessa_notificacoes_pendentes(self):
+        Notificacao.objects.create(usuario=self.user, mensagem="Dado privado")
+        TelegramPedido.objects.create(update_id=1, chat_id="123456", comando="/notificacoes")
+        TelegramEstado.objects.create(
+            pk=1,
+            token_hash=hashlib.sha256(b"123:token_teste").hexdigest(),
+        )
+        LembretePeriodico.objects.filter(usuario=self.user).update(telegram_chat_id="")
+        with patch("usuario.management.commands.iniciar_bot_telegram.enviar_telegram") as enviar:
+            processar_pedidos(StringIO())
+        self.assertNotIn("Dado privado", enviar.call_args.args[1])
+        self.assertIn("não está associado", enviar.call_args.args[1])

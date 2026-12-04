@@ -50,6 +50,20 @@
             <button type="submit" class="btn btn-primary-custom">Salvar aparência</button>
         </form>
     </section>
+
+    <section class="detail-card settings-card" id="telegram">
+        <h2><i class="bi bi-telegram"></i> Telegram</h2>
+        <p>Receba lembretes e consulte notificações com /notificacoes no seu chat privado. Envie /start ao bot para obter seu ID.</p>
+        {% if not telegram_disponivel %}
+            <p>O administrador ainda precisa configurar o bot do Telegram no servidor.</p>
+        {% endif %}
+        <form method="post" class="application-form">
+            {% csrf_token %}
+            <input type="hidden" name="secao" value="telegram">
+            {{ formularios.telegram|crispy }}
+            <button type="submit" class="btn btn-primary-custom">Salvar Telegram</button>
+        </form>
+    </section>
 </div>
 
 {% endblock %}

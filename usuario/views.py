@@ -1,20 +1,21 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .forms import (
-    FormLogin, ContaForm, PerfilForm, AparenciaForm,
+    FormLogin, ContaForm, PerfilForm, AparenciaForm, TelegramForm,
     HabilidadeForm, IdiomaForm, ExperienciaForm, FormacaoForm,
 )
-from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao
+from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao, LembretePeriodico
 
 
 TIPOS_PERFIL = {
@@ -36,10 +37,17 @@ def _tipo_perfil(tipo):
 def configuracoes(request):
     perfil = Usuario.objects.filter(user=request.user).first() or Usuario(user=request.user)
     secao = request.POST.get("secao") if request.method == "POST" else None
+    if secao == "telegram":
+        lembrete, _ = LembretePeriodico.objects.get_or_create(usuario=request.user)
+        lembrete = LembretePeriodico.objects.select_for_update().get(pk=lembrete.pk)
+    else:
+        lembrete = LembretePeriodico.objects.filter(usuario=request.user).first() or LembretePeriodico(usuario=request.user)
+    chat_id_anterior = lembrete.telegram_chat_id
     formularios = {
         "conta": ContaForm(request.POST if secao == "conta" else None, instance=request.user, prefix="conta"),
         "senha": PasswordChangeForm(request.user, request.POST if secao == "senha" else None, prefix="senha"),
         "aparencia": AparenciaForm(request.POST if secao == "aparencia" else None, instance=perfil, prefix="aparencia"),
+        "telegram": TelegramForm(request.POST if secao == "telegram" else None, instance=lembrete, prefix="telegram"),
     }
     formularios["senha"].fields["old_password"].widget.attrs.pop("autofocus", None)
     if request.method == "POST":
@@ -47,15 +55,31 @@ def configuracoes(request):
             return HttpResponseBadRequest("Seção de configuração inválida.")
         form = formularios[secao]
         if form.is_valid():
-            resultado = form.save()
+            try:
+                with transaction.atomic():
+                    resultado = form.save()
+            except IntegrityError:
+                if secao == "telegram" and LembretePeriodico.objects.filter(
+                    telegram_chat_id=form.cleaned_data["telegram_chat_id"]
+                ).exclude(usuario=request.user).exists():
+                    form.add_error("telegram_chat_id", "Este chat já está associado a outra conta.")
+                    return render(request, "usuario/configuracoes.html", {
+                        "formularios": formularios,
+                        "configuracoes_ativa": True,
+                        "telegram_disponivel": bool(settings.TELEGRAM_BOT_TOKEN),
+                    })
+                raise
             if secao == "senha":
                 update_session_auth_hash(request, resultado)
+            elif secao == "telegram" and resultado.telegram_chat_id != chat_id_anterior:
+                Notificacao.objects.filter(usuario=request.user, telegram_pendente=True).update(telegram_pendente=False)
             messages.success(request, "Configurações salvas com sucesso.")
             return redirect(f'{reverse("usuario:configuracoes")}#{secao}')
 
     return render(request, "usuario/configuracoes.html", {
         "formularios": formularios,
         "configuracoes_ativa": True,
+        "telegram_disponivel": bool(settings.TELEGRAM_BOT_TOKEN),
     })
 
 

@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 
-from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica
+from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, LembretePeriodico
 
 class FormLogin(forms.Form):
     usuario = forms.CharField(max_length=100)
@@ -33,6 +33,26 @@ class AparenciaForm(forms.ModelForm):
     class Meta:
         model = Usuario
         fields = ["tema"]
+
+
+class TelegramForm(forms.ModelForm):
+    telegram_chat_id = forms.RegexField(
+        regex=r"^[1-9][0-9]{0,15}$",
+        required=False,
+        label="ID do chat do Telegram",
+        help_text="Informe o ID numérico do seu chat privado. Deixe vazio para desativar o envio.",
+        error_messages={"invalid": "Informe um ID numérico de chat privado válido."},
+    )
+
+    class Meta:
+        model = LembretePeriodico
+        fields = ["telegram_chat_id"]
+
+    def clean_telegram_chat_id(self):
+        chat_id = self.cleaned_data["telegram_chat_id"]
+        if chat_id and LembretePeriodico.objects.filter(telegram_chat_id=chat_id).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Este chat já está associado a outra conta.")
+        return chat_id
 
 
 class NivelForm(forms.ModelForm):

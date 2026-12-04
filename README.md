@@ -20,6 +20,7 @@ o andamento de cada candidatura.
 - Notificações no ícone de sino para cadastros e atualizações de empresas,
   vagas, candidaturas e perfil profissional, além de vagas salvas. A lista
   permite marcar todas como lidas.
+- Lembretes a cada dois dias na aplicação, com envio opcional ao Telegram.
 
 As vagas exibidas em **Explorar vagas** são as cadastradas na própria conta;
 não há integração com plataformas externas de vagas. As candidaturas também são
@@ -126,6 +127,63 @@ perfil associado ao usuário antes de cadastrar empresas ou vagas.
 4. Registre uma candidatura pelos detalhes da vaga ou em **Minhas
    candidaturas**. Nessa página, acompanhe o status e edite as notas.
 5. Em **Configurações**, altere seus dados, senha ou tema.
+
+### Lembretes periódicos e Telegram
+
+O comando abaixo agenda e processa lembretes das contas ativas:
+
+```bash
+python manage.py enviar_lembretes
+```
+
+O primeiro lembrete de cada conta é previsto para 48 horas após a primeira
+execução do comando ou a configuração do Telegram, o que ocorrer primeiro.
+As próximas notificações são criadas pelo menos 48 horas após a anterior.
+Se o comando ficar parado, o lembrete será criado na próxima execução, sem
+recriar os períodos perdidos. A notificação na aplicação independe do Telegram.
+
+Para executar automaticamente em Linux, configure o cron do usuário que executa
+o projeto. Por exemplo, com `crontab -e`, adicione a linha abaixo, substituindo
+o caminho pelo diretório absoluto do projeto:
+
+```cron
+0 * * * * cd "/caminho/para/gestor-de-vagas" && "/caminho/para/gestor-de-vagas/venv/bin/python" manage.py enviar_lembretes >> "/caminho/para/gestor-de-vagas/lembretes-cron.log" 2>&1
+```
+
+O cron verifica os lembretes a cada hora; o servidor e o cron precisam estar
+em execução. Verifique o arquivo de log para identificar falhas.
+
+Para receber também no Telegram:
+
+1. Crie um bot com o [BotFather](https://t.me/BotFather) e configure
+   `TELEGRAM_BOT_TOKEN` no `.env` do servidor. Nunca compartilhe ou versione
+   esse token. Reinicie a aplicação após alterar a configuração.
+2. Inicie o processo contínuo do bot em um terminal separado ou configure-o
+   como serviço do servidor:
+
+   ```bash
+   python manage.py iniciar_bot_telegram
+   ```
+
+3. Abra uma conversa privada com o bot e envie `/start`. O bot responderá com
+   o ID do seu chat. Em **Configurações > Telegram**, informe esse ID e salve.
+   Cada chat pode estar associado a apenas uma conta.
+4. Envie `/notificacoes` ao bot para consultar até as dez notificações não
+   lidas mais recentes. Elas permanecem não lidas na aplicação. Para
+   interromper o acesso e os lembretes no Telegram, apague o ID e salve.
+
+O processo precisa permanecer ativo para responder aos comandos e é separado
+do cron que envia lembretes. Ele usa `getUpdates`: remova qualquer webhook do
+bot e não execute outro consumidor de atualizações com o mesmo token. Pedidos
+com falha de envio são tentados novamente; uma interrupção após o Telegram
+aceitar a resposta, mas antes da confirmação no banco, pode causar repetição.
+
+O Telegram exige que cada usuário inicie a conversa com o bot. Envio recusado,
+token inválido ou falha de conexão são registrados no log e deixam o lembrete
+pendente para a próxima execução; corrigir ou remover o ID cancela os envios
+pendentes para o endereço anterior. Em caso de interrupção após o Telegram
+aceitar uma mensagem e antes da confirmação no banco, uma tentativa posterior
+pode enviar a mensagem novamente.
 
 ## Testes
 

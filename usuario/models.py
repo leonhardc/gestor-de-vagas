@@ -1,5 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
+from datetime import timedelta
 from .constants import estado_civil_choices, escolaridade_choices, nacionalidade_choices, nivel_choices, nivel_idioma_choices, sexo_choices, telefone_tipo_choices
 
 class Usuario(models.Model):
@@ -122,7 +124,38 @@ class Notificacao(models.Model):
     mensagem = models.TextField()
     criada_em = models.DateTimeField(auto_now_add=True)
     lida = models.BooleanField(default=False)
+    telegram_pendente = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-criada_em", "-pk"]
         indexes = [models.Index(fields=["usuario", "lida"])]
+
+
+def proximo_lembrete():
+    return timezone.now() + timedelta(days=2)
+
+
+class LembretePeriodico(models.Model):
+    usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name="lembrete_periodico")
+    proximo_em = models.DateTimeField(default=proximo_lembrete)
+    telegram_chat_id = models.CharField(max_length=16, blank=True, verbose_name="ID do chat do Telegram")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["telegram_chat_id"],
+                condition=~models.Q(telegram_chat_id=""),
+                name="telegram_chat_unico",
+            ),
+        ]
+
+
+class TelegramEstado(models.Model):
+    token_hash = models.CharField(max_length=64)
+    proximo_update = models.BigIntegerField(default=0)
+
+
+class TelegramPedido(models.Model):
+    update_id = models.BigIntegerField(unique=True)
+    chat_id = models.CharField(max_length=16)
+    comando = models.CharField(max_length=20)
