@@ -21,13 +21,21 @@ o andamento de cada candidatura.
   vagas, candidaturas e perfil profissional, além de vagas salvas. A lista
   permite marcar todas como lidas.
 - Lembretes a cada dois dias na aplicação, com envio opcional ao Telegram.
+- Exploração da API pública do Radar de Empregos, com filtros e links para
+  LinkedIn, Google Jobs, Indeed e Glassdoor.
 - Upload de currículo em PDF, DOCX ou TXT e adaptação ao texto de uma vaga usando
   um modelo DeepSeek executado localmente pelo Ollama.
 
-As vagas exibidas em **Explorar vagas** são as cadastradas na própria conta;
-não há integração com plataformas externas de vagas. As candidaturas também são
-registros manuais: a aplicação não envia candidaturas ou dados às empresas.
-Cada usuário pode registrar uma candidatura por vaga.
+**Explorar vagas** consulta a API pública do [Radar de Empregos](https://radardeempregos.com/docs),
+um índice de anúncios brasileiros sem autenticação. A busca unificada oferece
+filtros por cargo, cidade, UF, modalidade e vínculo; cada resultado mantém o
+link para o anúncio original. A API recomenda no máximo duas consultas por
+segundo e informa o tempo de cache, respeitado pela aplicação. Salário ausente
+é exibido como não informado. Os links para LinkedIn, Google Jobs, Indeed e
+Glassdoor abrem resultados diretamente nos respectivos sites. O VagaFlow não
+envia candidaturas. As candidaturas às vagas cadastradas na própria conta
+continuam sendo registros manuais. Cada usuário pode registrar uma candidatura
+por vaga.
 As notificações são geradas quando esses registros são salvos pelo Django;
 atualizações diretas no banco ou operações em lote não geram eventos. O sino
 é atualizado ao carregar ou atualizar uma página.

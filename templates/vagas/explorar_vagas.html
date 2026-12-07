@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Explorar vagas | VagaFlow{% endblock %}
+{% block breadcrumb %}Explorar vagas externas{% endblock %}
+
+{% block content %}
+<section class="welcome-section">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> OPORTUNIDADES EXTERNAS</div>
+        <h1>Explorar vagas</h1>
+        <p class="welcome-subtitle">Explore vagas públicas do Brasil ou abra buscas em outros sites.</p>
+    </div>
+</section>
+
+<form method="get" class="filter-panel external-filter-panel" aria-label="Filtros de vagas externas">
+    <div class="external-filter-field">
+        {{ form.termo.label_tag }}
+        {{ form.termo }}
+        {% for error in form.termo.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="external-filter-field">
+        {{ form.uf.label_tag }}
+        {{ form.uf }}
+        {% for error in form.uf.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="external-filter-field">
+        {{ form.regiao.label_tag }}
+        {{ form.regiao }}
+        {% for error in form.regiao.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="external-filter-field">
+        {{ form.modalidade.label_tag }}
+        {{ form.modalidade }}
+        {% for error in form.modalidade.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="external-filter-field">
+        {{ form.contrato.label_tag }}
+        {{ form.contrato }}
+        {% for error in form.contrato.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="external-filter-actions">
+        <button type="submit" class="btn btn-primary-custom">
+            <i class="bi bi-search"></i> Buscar vagas
+        </button>
+        <a href="{% url 'vagas:explorar' %}" class="btn btn-outline-primary btn-sm">Limpar filtros</a>
+    </div>
+</form>
+
+<p class="external-job-note">
+    Os resultados vêm do índice público do Radar de Empregos. O salário aparece somente quando informado
+    pela fonte; cada anúncio mantém o link para a vaga original. A API pode não incluir todas as vagas
+    publicadas no país.
+</p>
+
+{% if erro_busca %}
+    <div class="alert alert-warning" role="alert">{{ erro_busca }}</div>
+{% endif %}
+
+<section class="jobs-section external-sites-section">
+    <div class="section-heading">
+        <div>
+            <h2>Pesquisar em outros sites</h2>
+            <p>Os links usam cargo e localização; confira os filtros disponíveis no site de destino.</p>
+        </div>
+    </div>
+    <div class="external-site-links">
+        {% for site in links_busca %}
+            <a href="{{ site.url }}" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer">
+                {{ site.nome }} <i class="bi bi-box-arrow-up-right"></i>
+            </a>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="jobs-section">
+    <div class="section-heading">
+        <div>
+            <h2>Vagas do Radar de Empregos</h2>
+            <p>Confira a vaga e candidate-se no anúncio original.</p>
+        </div>
+        <span class="results-count">
+            {% if total_vagas %}
+                <strong>{{ total_vagas }}</strong> vagas encontradas
+            {% else %}
+                <strong>{{ vagas_externas|length }}</strong> vagas nesta página
+            {% endif %}
+        </span>
+    </div>
+
+    <div class="job-list">
+        {% for vaga in vagas_externas %}
+            <article class="job-card">
+                <div class="job-card-top">
+                    <div class="company-logo"><i class="bi bi-buildings"></i></div>
+                    <div class="job-main-info">
+                        <div class="job-title-row"><h3>{{ vaga.titulo }}</h3></div>
+                        <div class="company-name">{{ vaga.empresa }}</div>
+                    </div>
+                </div>
+                <div class="job-meta">
+                    <span><i class="bi bi-geo-alt"></i>{{ vaga.localizacao }}</span>
+                    {% if vaga.uf %}<span><i class="bi bi-map"></i>{{ vaga.uf }}</span>{% endif %}
+                    <span><i class="bi bi-laptop"></i>{{ vaga.modalidade_label }}</span>
+                    <span><i class="bi bi-briefcase"></i>{{ vaga.contrato_label }}</span>
+                    <span><i class="bi bi-cash-coin"></i>Salário: {{ vaga.salario_label|default:"Não informado" }}</span>
+                    {% if vaga.familia %}<span><i class="bi bi-diagram-3"></i>{{ vaga.familia }}</span>{% endif %}
+                    {% if vaga.senioridade %}<span><i class="bi bi-person-workspace"></i>{{ vaga.senioridade }}</span>{% endif %}
+                    {% for skill in vaga.skills %}
+                        <span><i class="bi bi-lightning"></i>{{ skill }}</span>
+                    {% endfor %}
+                    {% if vaga.publicado_em %}
+                        <span><i class="bi bi-calendar3"></i>Publicada em {{ vaga.publicado_em|date:"d/m/Y" }}</span>
+                    {% endif %}
+                </div>
+                {% if vaga.descricao %}
+                    <p class="job-description">{{ vaga.descricao|striptags|truncatechars:350 }}</p>
+                {% endif %}
+                <div class="job-card-footer">
+                    <span class="job-date">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                        <a href="https://radardeempregos.com/docs" target="_blank" rel="noopener noreferrer">
+                            Radar de Empregos · {{ vaga.fonte }}
+                        </a>
+                    </span>
+                    <div class="job-card-actions">
+                        <a href="{{ vaga.url }}" class="btn btn-outline-primary btn-sm job-action"
+                           target="_blank" rel="noopener noreferrer">
+                            Ver vaga original <i class="bi bi-arrow-up-right"></i>
+                        </a>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="empty-state">
+                <div class="empty-icon"><i class="bi bi-search"></i></div>
+                {% if erro_busca %}
+                    <h3>Não foi possível carregar as vagas</h3>
+                    <p>A API do Radar de Empregos está indisponível. Tente novamente mais tarde.</p>
+                {% elif form.errors %}
+                    <h3>Revise os filtros</h3>
+                    <p>Corrija os campos destacados e faça uma nova busca.</p>
+                {% else %}
+                    <h3>Nenhuma vaga corresponde aos filtros</h3>
+                    <p>Tente outro cargo, cidade, UF ou filtro de modalidade e vínculo.</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    {% if tem_paginacao %}
+        <nav class="external-pagination" aria-label="Paginação das vagas externas">
+            {% if pagina > 1 %}
+                <a class="btn btn-outline-primary btn-sm"
+                   href="?termo={{ form.termo.value|urlencode }}&uf={{ form.uf.value|urlencode }}&regiao={{ form.regiao.value|urlencode }}&modalidade={{ form.modalidade.value|urlencode }}&contrato={{ form.contrato.value|urlencode }}&pagina={{ pagina|add:'-1' }}">
+                    Anterior
+                </a>
+            {% endif %}
+            <span>Página {{ pagina }}{% if paginas %} de {{ paginas }}{% endif %}</span>
+            {% if tem_proxima_pagina %}
+                <a class="btn btn-outline-primary btn-sm"
+                   href="?termo={{ form.termo.value|urlencode }}&uf={{ form.uf.value|urlencode }}&regiao={{ form.regiao.value|urlencode }}&modalidade={{ form.modalidade.value|urlencode }}&contrato={{ form.contrato.value|urlencode }}&pagina={{ pagina|add:'1' }}">
+                    Próxima
+                </a>
+            {% endif %}
+        </nav>
+    {% endif %}
+</section>
+{% endblock %}

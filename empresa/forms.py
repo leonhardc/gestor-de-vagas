@@ -12,6 +12,43 @@ from crispy_forms.layout import (
 
 from .constants import status_choices
 from .models import Vaga, Empresa, Candidatura
+from .radar_empregos import CONTRATOS_VAGA, MODALIDADES_VAGA
+
+
+class BuscaVagasExternasForm(forms.Form):
+    termo = forms.CharField(
+        required=False,
+        max_length=120,
+        label="Cargo ou palavra-chave",
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Ex.: analista de dados"}),
+    )
+    uf = forms.RegexField(
+        regex=r"^[A-Za-z]{2}$",
+        required=False,
+        label="UF",
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Ex.: SP"}),
+    )
+    regiao = forms.CharField(
+        required=False,
+        max_length=100,
+        label="Cidade ou região",
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Ex.: São Paulo"}),
+    )
+    modalidade = forms.ChoiceField(
+        required=False,
+        choices=MODALIDADES_VAGA,
+        label="Modalidade",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    contrato = forms.ChoiceField(
+        required=False,
+        choices=CONTRATOS_VAGA,
+        label="Vínculo",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def clean_uf(self):
+        return self.cleaned_data["uf"].upper()
 
 
 class VagaCandidaturaChoiceField(forms.ModelChoiceField):

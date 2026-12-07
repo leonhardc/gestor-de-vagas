@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.test import Client, TestCase
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
@@ -59,34 +61,106 @@ class ExplorarVagasTests(TestCase):
         )
         Vaga.objects.create(empresa=outra_empresa, titulo="Vaga alheia")
 
-    def test_pagina_exibe_apenas_vagas_proprias_e_filtros(self):
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_pagina_exibe_vagas_externas_links_e_filtros(self, buscar):
+        buscar.return_value = {
+            "vagas": [{
+                "id": "external-1",
+                "titulo": "Desenvolvedor remoto",
+                "empresa": "Empresa externa",
+                "localizacao": "Campinas",
+                "uf": "SP",
+                "salario_label": "R$ 8.000",
+                "modalidade_label": "Remoto",
+                "contrato_label": "CLT",
+                "familia": "tecnologia",
+                "senioridade": "pleno",
+                "skills": ["Python"],
+                "fonte": "example.com",
+                "publicado_em": None,
+                "url": "https://example.com/vaga",
+            }],
+            "tem_proxima_pagina": True,
+            "total": 42,
+            "paginas": 2,
+        }
         self.client.force_login(self.user)
         url = reverse("vagas:explorar")
         inicial = self.client.get(reverse("vagas:listar"))
         self.assertContains(inicial, f'href="{url}"')
         response = self.client.get(url)
         self.assertContains(response, "<h1>Explorar vagas</h1>", html=True)
-        self.assertContains(response, "Vaga Python")
+        self.assertContains(response, "Desenvolvedor remoto")
+        self.assertContains(response, "Empresa externa")
+        self.assertContains(response, "R$ 8.000")
+        self.assertContains(response, "Ver vaga original")
+        self.assertNotContains(response, "Vaga Python")
         self.assertNotContains(response, "Vaga alheia")
-        self.assertContains(response, 'data-modality="remoto"')
-        self.assertContains(response, 'data-type="freelance"')
-        self.assertContains(response, 'id="jobSearch"')
-        self.assertContains(response, 'id="modalityFilter"')
-        self.assertContains(response, 'id="typeFilter"')
-        self.assertContains(response, 'name="origem" value="explorar"')
-        self.assertContains(response, reverse("vagas:detalhes", args=[self.vaga.pk]))
-        self.assertContains(response, reverse("vagas:editar", args=[self.vaga.pk]))
+        self.assertContains(response, 'name="uf"')
+        self.assertContains(response, 'name="regiao"')
+        self.assertContains(response, 'name="modalidade"')
+        self.assertContains(response, 'name="contrato"')
+        self.assertContains(response, "LinkedIn")
+        self.assertContains(response, "Google Jobs")
+        self.assertContains(response, "Indeed")
+        self.assertContains(response, "Glassdoor")
+        self.assertContains(response, "Radar de Empregos")
+        self.assertContains(response, "42")
+        self.assertContains(response, "Próxima")
+        buscar.assert_called_once_with(
+            pagina=1, termo="", uf="", regiao="", modalidade="", contrato="",
+        )
 
-    def test_salvar_retorna_para_explorar(self):
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_filtros_sao_enviados_para_a_api(self, buscar):
+        buscar.return_value = {
+            "vagas": [{
+                "empresa": "Empresa",
+                "titulo": "Analista de dados",
+                "localizacao": "Campinas",
+                "uf": "SP",
+                "salario_label": "",
+                "modalidade_label": "Remoto",
+                "contrato_label": "CLT",
+                "familia": "dados-bi",
+                "senioridade": "pleno",
+                "skills": [],
+                "fonte": "example.com",
+                "publicado_em": None,
+                "url": "https://example.com/vaga",
+            }],
+            "tem_proxima_pagina": False,
+            "total": 1,
+            "paginas": 1,
+        }
         self.client.force_login(self.user)
-        response = self.client.post(reverse("vagas:salvar", args=[self.vaga.pk]), {
-            "acao": "salvar",
-            "origem": "explorar",
-        })
-        self.assertRedirects(response, reverse("vagas:explorar"))
-        self.assertContains(self.client.get(reverse("vagas:explorar")), 'aria-pressed="true"')
 
-    def test_exige_login_e_exibe_estado_vazio(self):
+        response = self.client.get(reverse("vagas:explorar"), {
+            "termo": "analista", "uf": "sp", "regiao": "Campinas",
+            "modalidade": "remoto", "contrato": "clt",
+        })
+
+        self.assertContains(response, "Analista de dados")
+        buscar.assert_called_once_with(
+            pagina=1, termo="analista", uf="SP", regiao="Campinas",
+            modalidade="remoto", contrato="clt",
+        )
+
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_uf_invalida_nao_consulta_a_api(self, buscar):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("vagas:explorar"), {"uf": "S"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("uf", response.context["form"].errors)
+        buscar.assert_not_called()
+
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_exige_login_e_consulta_api_sem_chave(self, buscar):
+        buscar.return_value = {
+            "vagas": [], "tem_proxima_pagina": False, "total": 0, "paginas": 0,
+        }
         url = reverse("vagas:explorar")
         self.assertRedirects(
             self.client.get(url), f'{reverse("usuario:login")}?next={url}',
@@ -94,8 +168,11 @@ class ExplorarVagasTests(TestCase):
         )
         self.client.force_login(User.objects.create_user(username="sem_vagas"))
         response = self.client.get(url)
-        self.assertContains(response, "Nenhuma vaga cadastrada ainda")
-        self.assertContains(response, f'href="{reverse("vagas:cadastrar")}"')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Vagas do Radar de Empregos")
+        buscar.assert_called_once_with(
+            pagina=1, termo="", uf="", regiao="", modalidade="", contrato="",
+        )
 
 
 class VagasSalvasTests(TestCase):

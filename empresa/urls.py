@@ -1,6 +1,6 @@
 from django.urls import path
 from .views import (
-    lista_vagas, detalhes_vaga, editar_vaga, salvar_vaga, cadastrar_vaga, cadastrar_empresa,
+    lista_vagas, explorar_vagas, detalhes_vaga, editar_vaga, salvar_vaga, cadastrar_vaga, cadastrar_empresa,
     lista_candidaturas, nova_candidatura, registrar_candidatura, editar_candidatura,
     melhorar_curriculo,
 )
@@ -9,7 +9,7 @@ app_name = 'vagas'
 
 urlpatterns = [
     path('', lista_vagas, name='listar'),
-    path('explorar/', lista_vagas, {'explorar': True}, name='explorar'),
+    path('explorar/', explorar_vagas, name='explorar'),
     path('candidaturas/', lista_candidaturas, name='candidaturas'),
     path('candidaturas/nova/', nova_candidatura, name='nova_candidatura'),
     path('candidaturas/<int:pk>/editar/', editar_candidatura, name='editar_candidatura'),

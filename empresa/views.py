@@ -5,7 +5,9 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from empresa.models import Vaga
 from django.contrib import messages
-from .forms import VagaForm, EmpresaForm, CandidaturaForm, NovaCandidaturaForm
+from .forms import (
+    BuscaVagasExternasForm, VagaForm, EmpresaForm, CandidaturaForm, NovaCandidaturaForm,
+)
 from .models import Empresa, Candidatura
 from usuario.models import Usuario
 from django.contrib.auth.decorators import login_required
@@ -14,9 +16,12 @@ from django.conf import settings
 from django.views.decorators.http import require_POST
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
 from .curriculo import ErroCurriculo, ErroOllama, extrair_texto_curriculo, melhorar_curriculo_ollama
+from .radar_empregos import (
+    ErroRadarEmpregos, buscar_vagas_radar, criar_links_busca,
+)
 
 @login_required
-def lista_vagas(request, explorar=False):
+def lista_vagas(request):
     # Obter o objeto Usuario do usuário logado
     try:
         usuario = Usuario.objects.get(user=request.user)
@@ -24,7 +29,7 @@ def lista_vagas(request, explorar=False):
         usuario = None
     
     # Filtrar vagas apenas das empresas do usuário logado
-    somente_salvas = not explorar and request.GET.get("salvas") == "1"
+    somente_salvas = request.GET.get("salvas") == "1"
     if usuario:
         vagas = Vaga.objects.filter(
             empresa__usuario=usuario
@@ -59,11 +64,70 @@ def lista_vagas(request, explorar=False):
             "total_favoritas": total_favoritas,
             "total_candidaturas": total_candidaturas,
             "somente_salvas": somente_salvas,
-            "explorar": explorar,
+            "explorar": False,
             "modelos_de_trabalho": modelo_de_trabalho_choices,
             "tipos_de_emprego": tipo_de_emprego_choices,
         }
     )
+
+
+@login_required
+def explorar_vagas(request):
+    form = BuscaVagasExternasForm(request.GET)
+    filtros_validos = form.is_valid()
+
+    try:
+        pagina = int(request.GET.get("pagina", "1"))
+        if pagina < 1:
+            raise ValueError
+    except ValueError:
+        pagina = 1
+        erro_pagina = "A página solicitada é inválida."
+    else:
+        erro_pagina = ""
+
+    vagas = []
+    tem_proxima_pagina = False
+    total_vagas = 0
+    paginas = 0
+    erro_busca = erro_pagina
+    filtros = form.cleaned_data if filtros_validos else {
+        "termo": "",
+        "uf": "",
+        "regiao": "",
+        "modalidade": "",
+        "contrato": "",
+    }
+    links_busca = criar_links_busca(
+        filtros["termo"], filtros["regiao"], filtros["uf"],
+    )
+    if filtros_validos and not erro_busca:
+        try:
+            resultado = buscar_vagas_radar(pagina=pagina, **filtros)
+        except ErroRadarEmpregos as erro:
+            erro_busca = str(erro)
+        else:
+            vagas = resultado["vagas"]
+            tem_proxima_pagina = resultado["tem_proxima_pagina"]
+            total_vagas = resultado["total"]
+            paginas = resultado["paginas"]
+
+    return render(request, "vagas/explorar_vagas.html", {
+        "explorar": True,
+        "form": form,
+        "links_busca": links_busca,
+        "vagas_externas": vagas,
+        "total_vagas": total_vagas,
+        "paginas": paginas,
+        "pagina": pagina,
+        "tem_pagina_anterior": pagina > 1,
+        "tem_proxima_pagina": tem_proxima_pagina,
+        "tem_paginacao": (
+            not erro_busca and filtros_validos and (pagina > 1 or tem_proxima_pagina)
+        ),
+        "erro_busca": erro_busca,
+        "filtros_validos": filtros_validos,
+    })
 
 
 @login_required

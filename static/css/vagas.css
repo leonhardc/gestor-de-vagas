@@ -153,6 +153,14 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
 .empty-state p, .empty-filter span { margin: 7px 0 18px; color: var(--muted); font-size: 11px; }
 .empty-filter { gap: 8px; padding: 30px; color: #8993a8; }
 .empty-filter > i { font-size: 22px; }
+.external-filter-panel { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); align-items: end; }
+.external-filter-field { display: grid; gap: 6px; min-width: 0; }
+.external-filter-field label { color: #46516a; font-size: 11px; font-weight: 700; }
+.field-error { color: #a22325; font-size: 10px; }
+.external-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.external-job-note { margin: 0 0 20px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.external-site-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.external-pagination { display: flex; align-items: center; justify-content: center; gap: 15px; padding-top: 20px; color: var(--muted); font-size: 12px; }
 .empty-filter strong { color: #394660; font-size: 13px; }
 .btn-menu { border: 0; color: #53617b; font-size: 23px; }
 @media (min-width: 1500px) { .page-content { padding-top: 50px; } }
@@ -231,6 +239,7 @@ html[data-theme="escuro"] .register-subtitle,
 html[data-theme="escuro"] .help-box p,
 html[data-theme="escuro"] .help-box h5,
 html[data-theme="escuro"] .application-form .form-label { color: var(--muted); }
+html[data-theme="escuro"] .external-filter-field label { color: var(--muted); }
 html[data-theme="escuro"] .form-control,
 html[data-theme="escuro"] .form-select { color: var(--ink); background-color: #151e2d; border-color: #52617a; }
 html[data-theme="escuro"] .form-control::placeholder { color: #a7b3c9; }
