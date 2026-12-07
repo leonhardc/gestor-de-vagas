@@ -7,9 +7,11 @@ from urllib.error import HTTPError, URLError
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from tempfile import TemporaryDirectory
 from django.utils import timezone
 
 from empresa.models import Candidatura, Empresa, Vaga
@@ -64,6 +66,35 @@ class ConfiguracoesTests(TestCase):
         self.assertIn("linkedin", response.context["form"].errors)
         self.perfil.refresh_from_db()
         self.assertFalse(self.perfil.linkedin)
+
+    def test_upload_de_curriculo_no_perfil(self):
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            response = self.client.post(self.conta_url, {
+                "perfil-bio": "Desenvolvedora",
+                "perfil-curriculum": SimpleUploadedFile("curriculo.txt", b"Experiencia com Python"),
+            })
+            self.assertRedirects(response, self.conta_url + "#perfil")
+            self.perfil.refresh_from_db()
+            self.assertEqual(self.perfil.curriculum.name, "curriculos/curriculo.txt")
+            with self.perfil.curriculum.open("rb") as arquivo:
+                self.assertEqual(arquivo.read(), b"Experiencia com Python")
+
+    def test_upload_de_curriculo_rejeita_extensao_e_tamanho_invalidos(self):
+        response = self.client.post(self.conta_url, {
+            "perfil-curriculum": SimpleUploadedFile("curriculo.exe", b"arquivo"),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("curriculum", response.context["form"].errors)
+        self.perfil.refresh_from_db()
+        self.assertFalse(self.perfil.curriculum)
+
+        response = self.client.post(self.conta_url, {
+            "perfil-curriculum": SimpleUploadedFile("curriculo.txt", b"x" * (5 * 1024 * 1024 + 1)),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("curriculum", response.context["form"].errors)
+        self.perfil.refresh_from_db()
+        self.assertFalse(self.perfil.curriculum)
 
     def test_perfil_criado_ao_salvar_minha_conta(self):
         self.perfil.delete()

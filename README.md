@@ -21,6 +21,8 @@ o andamento de cada candidatura.
   vagas, candidaturas e perfil profissional, além de vagas salvas. A lista
   permite marcar todas como lidas.
 - Lembretes a cada dois dias na aplicação, com envio opcional ao Telegram.
+- Upload de currículo em PDF, DOCX ou TXT e adaptação ao texto de uma vaga usando
+  um modelo DeepSeek executado localmente pelo Ollama.
 
 As vagas exibidas em **Explorar vagas** são as cadastradas na própria conta;
 não há integração com plataformas externas de vagas. As candidaturas também são
@@ -127,6 +129,33 @@ perfil associado ao usuário antes de cadastrar empresas ou vagas.
 4. Registre uma candidatura pelos detalhes da vaga ou em **Minhas
    candidaturas**. Nessa página, acompanhe o status e edite as notas.
 5. Em **Configurações**, altere seus dados, senha ou tema.
+6. Em **Minha conta**, envie seu currículo (até 5 MB). Nos detalhes de uma vaga,
+   use **Adaptar currículo com IA local** para gerar uma versão alinhada aos
+   requisitos. Revise o texto gerado antes de usá-lo; ele não é salvo
+   automaticamente.
+
+### Ollama e adaptação de currículo
+
+Instale e inicie o [Ollama](https://ollama.com/) na máquina que executa o Django,
+baixe um modelo DeepSeek compatível e confirme o nome com `ollama list`. Por
+exemplo:
+
+```bash
+ollama pull deepseek-r1
+```
+
+O aplicativo usa `http://127.0.0.1:11434` e o modelo `deepseek-r1:latest` por padrão.
+Se o nome do modelo for diferente, configure `OLLAMA_MODEL` no `.env`; também
+é possível configurar `OLLAMA_BASE_URL` e `OLLAMA_TIMEOUT` (segundos). A
+aplicação envia o texto extraído do currículo e da vaga somente para o endpoint
+Ollama configurado (local por padrão); configure apenas uma instância confiável,
+pois o texto enviado pode incluir dados pessoais. Para documentos
+PDF, o arquivo precisa conter texto selecionável; PDFs digitalizados com
+imagens não são processados. Os arquivos aceitos têm limite de 5 MB.
+O resultado pode levar vários minutos; mantenha a página aberta. A resposta é
+recebida em fluxo, e `OLLAMA_TIMEOUT` limita o tempo de espera por dados ou
+conexão, não a duração total da geração. Se o limite for atingido antes de
+começar a gerar, aumente `OLLAMA_TIMEOUT` no `.env` e reinicie o servidor.
 
 ### Lembretes periódicos e Telegram
 

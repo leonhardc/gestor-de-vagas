@@ -87,7 +87,12 @@ def configuracoes(request):
 @transaction.atomic
 def minha_conta(request):
     perfil = Usuario.objects.filter(user=request.user).first() or Usuario(user=request.user)
-    form = PerfilForm(request.POST if request.method == "POST" else None, instance=perfil, prefix="perfil")
+    form = PerfilForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
+        instance=perfil,
+        prefix="perfil",
+    )
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Perfil profissional salvo com sucesso.")

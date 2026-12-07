@@ -10,8 +10,10 @@ from .models import Empresa, Candidatura
 from usuario.models import Usuario
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.conf import settings
 from django.views.decorators.http import require_POST
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
+from .curriculo import ErroCurriculo, ErroOllama, extrair_texto_curriculo, melhorar_curriculo_ollama
 
 @login_required
 def lista_vagas(request, explorar=False):
@@ -96,9 +98,50 @@ def detalhes_vaga(request, pk):
         empresa__usuario__user=request.user,
     )
     candidatura = Candidatura.objects.filter(vaga=vaga, usuario__user=request.user).first()
+    perfil = Usuario.objects.filter(user=request.user).first()
     return render(request, "vagas/detalhes_vaga.html", {
         "vaga": vaga,
         "candidatura": candidatura,
+        "perfil_curriculum_disponivel": bool(perfil and perfil.curriculum),
+    })
+
+
+@login_required
+@require_POST
+def melhorar_curriculo(request, pk):
+    vaga = get_object_or_404(
+        Vaga.objects.select_related("empresa"),
+        pk=pk,
+        empresa__usuario__user=request.user,
+    )
+    perfil = Usuario.objects.filter(user=request.user).first()
+    if not perfil or not perfil.curriculum:
+        messages.error(request, "Envie seu currículo em Minha conta antes de adaptá-lo à vaga.")
+        return redirect("vagas:detalhes", pk=vaga.pk)
+
+    try:
+        with perfil.curriculum.open("rb") as arquivo:
+            texto_curriculo = extrair_texto_curriculo(arquivo)
+        curriculo_otimizado = melhorar_curriculo_ollama(
+            texto_curriculo,
+            vaga,
+            base_url=settings.OLLAMA_BASE_URL,
+            modelo=settings.OLLAMA_MODEL,
+            timeout=settings.OLLAMA_TIMEOUT,
+        )
+    except (ErroCurriculo, ErroOllama) as erro:
+        messages.error(request, str(erro))
+        curriculo_otimizado = None
+    except (FileNotFoundError, PermissionError) as erro:
+        messages.error(request, "Não foi possível acessar o arquivo do currículo salvo.")
+        curriculo_otimizado = None
+
+    candidatura = Candidatura.objects.filter(vaga=vaga, usuario__user=request.user).first()
+    return render(request, "vagas/detalhes_vaga.html", {
+        "vaga": vaga,
+        "candidatura": candidatura,
+        "perfil_curriculum_disponivel": True,
+        "curriculo_otimizado": curriculo_otimizado,
     })
 
 

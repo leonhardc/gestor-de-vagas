@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 
+from .constants import CURRICULO_MAX_BYTES
 from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, LembretePeriodico
 
 class FormLogin(forms.Form):
@@ -18,8 +19,15 @@ class ContaForm(forms.ModelForm):
 class PerfilForm(forms.ModelForm):
     class Meta:
         model = Usuario
-        fields = ["bio", "escolaridade", "linkedin", "github", "portfolio"]
-        widgets = {"bio": forms.Textarea(attrs={"rows": 4})}
+        fields = ["bio", "escolaridade", "linkedin", "github", "portfolio", "curriculum"]
+        widgets = {
+            "bio": forms.Textarea(attrs={"rows": 4}),
+            "curriculum": forms.FileInput(attrs={"accept": ".pdf,.docx,.txt"}),
+        }
+        labels = {"curriculum": "Currículo"}
+        help_texts = {
+            "curriculum": "PDF, DOCX ou TXT; máximo de 5 MB. O arquivo fica salvo no seu perfil.",
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -27,6 +35,16 @@ class PerfilForm(forms.ModelForm):
         campo.choices = [("", "Não informada")] + [
             (valor, nome) for valor, nome in campo.choices if valor
         ]
+
+    def clean_curriculum(self):
+        arquivo = self.cleaned_data.get("curriculum")
+        if not arquivo:
+            return arquivo
+        if arquivo.size > CURRICULO_MAX_BYTES:
+            raise forms.ValidationError("O currículo deve ter no máximo 5 MB.")
+        if arquivo.name.rsplit(".", 1)[-1].lower() not in {"pdf", "docx", "txt"}:
+            raise forms.ValidationError("Envie o currículo em formato PDF, DOCX ou TXT.")
+        return arquivo
 
 
 class AparenciaForm(forms.ModelForm):

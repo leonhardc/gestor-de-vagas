@@ -42,3 +42,5 @@ telefone_tipo_choices = [
     ('residencial', 'Residencial'),
     ('comercial', 'Comercial'),
 ]
+
+CURRICULO_MAX_BYTES = 5 * 1024 * 1024

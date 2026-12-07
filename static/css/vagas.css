@@ -112,6 +112,12 @@ h1, h2, h3 { font-family: 'Manrope', sans-serif; }
 .detail-section { margin-top: 28px; }
 .detail-section h2 { margin-bottom: 12px; font-size: 16px; font-weight: 800; }
 .detail-section p { color: #59657b; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.resume-assistant { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+.resume-assistant h2 i { color: var(--primary); }
+.resume-result { display: grid; gap: 8px; margin-top: 20px; }
+.resume-result label { color: var(--ink); font-size: 13px; font-weight: 700; }
+.resume-result .form-control { color: var(--ink); background: var(--surface); font-size: 13px; line-height: 1.6; }
+.resume-result small { color: var(--muted); font-size: 11px; }
 .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); }
 .application-disclaimer { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
 .application-card { overflow-wrap: anywhere; }

@@ -20,7 +20,7 @@
 <section class="detail-card settings-card" id="perfil">
     <h2><i class="bi bi-person-vcard"></i> Perfil profissional</h2>
     <p>Atualize sua biografia, escolaridade e links profissionais.</p>
-    <form method="post" class="application-form">
+    <form method="post" enctype="multipart/form-data" class="application-form">
         {% csrf_token %}
         {{ form|crispy }}
         <button type="submit" class="btn btn-primary-custom">Salvar perfil</button>

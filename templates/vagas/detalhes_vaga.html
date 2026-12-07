@@ -10,6 +10,9 @@
     </a>
 
     <article class="detail-card">
+        {% for message in messages %}
+            <div class="alert {% if 'alert-error' in message.tags %}alert-danger{% elif 'alert-warning' in message.tags %}alert-warning{% elif 'alert-success' in message.tags %}alert-success{% else %}alert-info{% endif %}" role="status">{{ message }}</div>
+        {% endfor %}
         <header class="detail-header">
             <div class="company-logo"><i class="bi bi-buildings"></i></div>
             <div>
@@ -35,6 +38,32 @@
         <section class="detail-section">
             <h2>Requisitos</h2>
             {% if vaga.requisitos %}{{ vaga.requisitos|linebreaks }}{% else %}<p>Requisitos não informados.</p>{% endif %}
+        </section>
+
+        <section class="detail-section resume-assistant">
+            <h2><i class="bi bi-stars"></i> Adaptar currículo com IA local</h2>
+            <p>A IA analisará os requisitos e o currículo salvo no seu perfil. O processamento usa o Ollama configurado neste servidor; o resultado não é salvo automaticamente.</p>
+            <p>A geração pode levar vários minutos. Aguarde sem fechar ou atualizar a página.</p>
+            {% if perfil_curriculum_disponivel %}
+                <form method="post" action="{% url 'vagas:melhorar_curriculo' vaga.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary-custom">
+                        <i class="bi bi-magic"></i> Gerar versão adaptada
+                    </button>
+                </form>
+            {% else %}
+                <p>Envie seu currículo em PDF, DOCX ou TXT na página Minha conta para começar.</p>
+                <a href="{% url 'usuario:minha_conta' %}" class="btn btn-primary-custom">
+                    <i class="bi bi-upload"></i> Enviar currículo
+                </a>
+            {% endif %}
+            {% if curriculo_otimizado %}
+                <div class="resume-result">
+                    <label for="optimizedResume">Currículo adaptado — revise antes de usar</label>
+                    <textarea id="optimizedResume" class="form-control" rows="18" readonly>{{ curriculo_otimizado }}</textarea>
+                    <small>Confira a precisão de todas as informações e copie o texto para salvá-lo no formato desejado.</small>
+                </div>
+            {% endif %}
         </section>
 
         <div class="detail-actions">
