@@ -16,6 +16,7 @@ from usuario.models import Usuario
 from .curriculo import (
     ErroCurriculo,
     ErroOllama,
+    extrair_dados_curriculo_ollama,
     extrair_texto_curriculo,
     melhorar_curriculo_ollama,
 )
@@ -58,6 +59,99 @@ class ExtracaoCurriculoTests(TestCase):
         with patch("empresa.curriculo.PdfReader", return_value=SimpleNamespace(is_encrypted=True)):
             with self.assertRaisesMessage(ErroCurriculo, "protegido por senha"):
                 extrair_texto_curriculo(SimpleUploadedFile("protegido.pdf", b"conteudo"))
+
+
+class ExtracaoEstruturadaCurriculoTests(TestCase):
+    @patch("empresa.curriculo.urlopen")
+    def test_extrai_dados_json_validos_sem_inventar_datas(self, urlopen):
+        extraido = {
+            "idiomas": [{"nome": "Inglês", "nivel": "avancado"}],
+            "experiencias": [{
+                "empresa": "Acme",
+                "cargo": "Desenvolvedora",
+                "descricao": "Desenvolvimento web",
+                "data_inicio": "2020",
+                "data_fim": "Atual",
+            }],
+            "formacoes": [{
+                "instituicao": "Universidade",
+                "curso": "Computação",
+                "descricao": "",
+                "data_inicio": "15/01/2020",
+                "data_fim": None,
+            }],
+            "habilidades": [{"nome": "Python", "nivel": "avancado"}],
+        }
+        urlopen.return_value = BytesIO(
+            json.dumps({
+                "response": json.dumps(extraido),
+                "done": True,
+                "done_reason": "stop",
+            }).encode("utf-8") + b"\n"
+        )
+
+        resultado = extrair_dados_curriculo_ollama(
+            "Experiência em desenvolvimento web.",
+            base_url="http://127.0.0.1:11434",
+            modelo="deepseek-r1",
+            timeout=300,
+        )
+
+        requisicao = urlopen.call_args.args[0]
+        payload = json.loads(requisicao.data)
+        self.assertEqual(payload["format"], "json")
+        self.assertIn("Experiência em desenvolvimento web.", payload["prompt"])
+        self.assertEqual(resultado["experiencias"][0]["data_inicio"], None)
+        self.assertEqual(resultado["experiencias"][0]["data_fim"], None)
+        self.assertEqual(resultado["formacoes"][0]["data_inicio"].isoformat(), "2020-01-15")
+
+    @patch("empresa.curriculo.urlopen")
+    def test_rejeita_dados_estruturados_invalidos(self, urlopen):
+        urlopen.return_value = BytesIO(
+            json.dumps({
+                "response": json.dumps({"idiomas": [{"nivel": "básico"}]}),
+                "done": True,
+                "done_reason": "stop",
+            }).encode("utf-8") + b"\n"
+        )
+
+        with self.assertRaises(ErroOllama):
+            extrair_dados_curriculo_ollama(
+                "Currículo",
+                base_url="http://127.0.0.1:11434",
+                modelo="deepseek-r1",
+                timeout=300,
+            )
+
+    @patch("empresa.curriculo.urlopen")
+    def test_normaliza_niveis_conhecidos_e_ignora_os_nao_mapeados(self, urlopen):
+        extraido = {
+            "idiomas": [
+                {"nome": "Inglês", "nivel": "Básico"},
+                {"nome": "Francês", "nivel": "unclassified"},
+            ],
+            "experiencias": [],
+            "formacoes": [],
+            "habilidades": [{"nome": "Python", "nivel": "Intermediário"}],
+        }
+        urlopen.return_value = BytesIO(
+            json.dumps({
+                "response": json.dumps(extraido),
+                "done": True,
+                "done_reason": "stop",
+            }).encode("utf-8") + b"\n"
+        )
+
+        resultado = extrair_dados_curriculo_ollama(
+            "Currículo",
+            base_url="http://127.0.0.1:11434",
+            modelo="deepseek-r1",
+            timeout=300,
+        )
+
+        self.assertEqual(resultado["idiomas"][0]["nivel"], "iniciante")
+        self.assertEqual(resultado["idiomas"][1]["nivel"], "")
+        self.assertEqual(resultado["habilidades"][0]["nivel"], "intermediario")
 
 
 class OllamaCurriculoTests(TestCase):

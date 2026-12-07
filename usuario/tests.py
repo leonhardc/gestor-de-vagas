@@ -15,7 +15,10 @@ from tempfile import TemporaryDirectory
 from django.utils import timezone
 
 from empresa.models import Candidatura, Empresa, Vaga
-from .models import Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica, Notificacao, LembretePeriodico, TelegramEstado, TelegramPedido
+from .models import (
+    Usuario, Habilidade, Idioma, ExperienciaProfissional, FormacaoAcademica,
+    Notificacao, LembretePeriodico, TelegramEstado, TelegramPedido,
+)
 from .management.commands.enviar_lembretes import MENSAGEM, TelegramError, enviar_telegram
 from .management.commands.iniciar_bot_telegram import coletar_pedidos, processar_pedidos, texto_notificacoes
 
@@ -51,6 +54,7 @@ class ConfiguracoesTests(TestCase):
     def test_paginas_separam_configuracoes_e_perfil(self):
         configuracoes = self.client.get(self.url)
         conta = self.client.get(self.conta_url)
+        self.assertContains(conta, "Você ainda não cadastrou um currículo no seu perfil.")
         for titulo in ("Dados da conta", "Alterar senha", "Aparência"):
             self.assertContains(configuracoes, titulo)
             self.assertNotContains(conta, titulo)
@@ -78,6 +82,85 @@ class ConfiguracoesTests(TestCase):
             self.assertEqual(self.perfil.curriculum.name, "curriculos/curriculo.txt")
             with self.perfil.curriculum.open("rb") as arquivo:
                 self.assertEqual(arquivo.read(), b"Experiencia com Python")
+            conta = self.client.get(self.conta_url)
+            self.assertContains(conta, "Você já tem um currículo cadastrado no seu perfil.")
+            self.assertContains(conta, reverse("usuario:baixar_curriculo"))
+
+            download = self.client.get(reverse("usuario:baixar_curriculo"))
+            self.assertEqual(download.status_code, 200)
+            self.assertIn("attachment", download["Content-Disposition"])
+            self.assertIn("curriculo.txt", download["Content-Disposition"])
+            self.assertEqual(b"".join(download.streaming_content), b"Experiencia com Python")
+
+    def test_upload_importa_dados_sem_apagar_ou_duplicar_registros(self):
+        Idioma.objects.create(usuario=self.perfil, nome="Inglês", nivel="intermediario")
+        Habilidade.objects.create(usuario=self.perfil, nome="Python", nivel="avancado")
+        ExperienciaProfissional.objects.create(
+            usuario=self.perfil, empresa="Acme", cargo="Desenvolvedora",
+        )
+        FormacaoAcademica.objects.create(
+            usuario=self.perfil, instituicao="Universidade", curso="Computação",
+        )
+        dados_extraidos = {
+            "idiomas": [
+                {"nome": " inglês ", "nivel": "fluente"},
+                {"nome": "Espanhol", "nivel": "iniciante"},
+            ],
+            "habilidades": [
+                {"nome": "python", "nivel": "iniciante"},
+                {"nome": "Django", "nivel": "avancado"},
+            ],
+            "experiencias": [
+                {
+                    "empresa": " ACME ", "cargo": "desenvolvedora",
+                    "descricao": "Experiência existente", "data_inicio": None, "data_fim": None,
+                },
+                {
+                    "empresa": "Outra empresa", "cargo": "Analista",
+                    "descricao": "Análise de dados", "data_inicio": None, "data_fim": None,
+                },
+            ],
+            "formacoes": [
+                {
+                    "instituicao": "universidade", "curso": "computação",
+                    "descricao": "", "data_inicio": None, "data_fim": None,
+                },
+                {
+                    "instituicao": "Instituto", "curso": "Estatística",
+                    "descricao": "", "data_inicio": None, "data_fim": None,
+                },
+            ],
+        }
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            with patch(
+                "usuario.views.extrair_dados_curriculo_ollama",
+                return_value=dados_extraidos,
+            ) as extrair:
+                resposta = self.client.post(self.conta_url, {
+                    "perfil-curriculum": SimpleUploadedFile(
+                        "curriculo.txt", b"Experiencia, formacao, idioma e habilidade",
+                    ),
+                })
+
+        self.assertRedirects(resposta, self.conta_url + "#perfil")
+        extrair.assert_called_once()
+        self.assertEqual(Idioma.objects.filter(usuario=self.perfil).count(), 2)
+        self.assertEqual(Habilidade.objects.filter(usuario=self.perfil).count(), 2)
+        self.assertEqual(ExperienciaProfissional.objects.filter(usuario=self.perfil).count(), 2)
+        self.assertEqual(FormacaoAcademica.objects.filter(usuario=self.perfil).count(), 2)
+        self.assertEqual(
+            Idioma.objects.get(usuario=self.perfil, nome="Inglês").nivel,
+            "intermediario",
+        )
+
+    def test_baixar_curriculo_exige_login_e_arquivo_do_proprio_perfil(self):
+        url = reverse("usuario:baixar_curriculo")
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        outro_usuario = User.objects.create_user(username="outro", password="Senha-teste-123!")
+        self.client.force_login(outro_usuario)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_upload_de_curriculo_rejeita_extensao_e_tamanho_invalidos(self):
         response = self.client.post(self.conta_url, {

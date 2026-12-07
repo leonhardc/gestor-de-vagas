@@ -20,6 +20,14 @@
 <section class="detail-card settings-card" id="perfil">
     <h2><i class="bi bi-person-vcard"></i> Perfil profissional</h2>
     <p>Atualize sua biografia, escolaridade e links profissionais.</p>
+    <p role="status">
+        {% if curriculo_cadastrado %}
+            Você já tem um currículo cadastrado no seu perfil.
+            <a href="{% url 'usuario:baixar_curriculo' %}">Baixar currículo</a>
+        {% else %}
+            Você ainda não cadastrou um currículo no seu perfil.
+        {% endif %}
+    </p>
     <form method="post" enctype="multipart/form-data" class="application-form">
         {% csrf_token %}
         {{ form|crispy }}
