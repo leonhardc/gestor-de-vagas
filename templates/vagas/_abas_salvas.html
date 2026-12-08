@@ -1,0 +1,6 @@
+<nav class="saved-job-tabs" aria-label="Categorias de vagas salvas">
+    <a href="{% url 'vagas:listar' %}?salvas=1" class="saved-job-tab{% if not aba_externas %} active{% endif %}"
+       {% if not aba_externas %}aria-current="page"{% endif %}>Vagas cadastradas</a>
+    <a href="{% url 'vagas:listar' %}?salvas=1&amp;aba=externas" class="saved-job-tab{% if aba_externas %} active{% endif %}"
+       {% if aba_externas %}aria-current="page"{% endif %}>Vagas externas</a>
+</nav>

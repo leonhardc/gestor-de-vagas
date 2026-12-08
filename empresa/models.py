@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from usuario.models import Usuario
 from empresa.constants import modelo_de_trabalho_choices, tipo_de_emprego_choices, encontrado_em_choices, status_choices, tipo_evento_choices
 
@@ -35,6 +36,31 @@ class Vaga(models.Model):
 
     def __str__(self):
         return self.titulo
+
+
+class VagaExternaSalva(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    radar_id = models.PositiveBigIntegerField()
+    titulo = models.TextField()
+    empresa = models.TextField()
+    localizacao = models.TextField()
+    url = models.TextField()
+    modalidade_label = models.TextField()
+    contrato_label = models.TextField()
+    salario_label = models.TextField(blank=True)
+    fonte = models.TextField()
+    publicado_em = models.DateField(null=True, blank=True)
+    salva_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "radar_id"], name="vaga_externa_unica_usuario_radar"),
+        ]
+        ordering = ["-salva_em", "-pk"]
+
+    def __str__(self):
+        return self.titulo
+
 
 class Candidatura(models.Model):
     vaga = models.ForeignKey(Vaga, on_delete=models.CASCADE, verbose_name="Vaga")

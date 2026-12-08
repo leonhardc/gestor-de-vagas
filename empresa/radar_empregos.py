@@ -121,7 +121,7 @@ def _decodificar_json(conteudo):
         return None
 
 
-def buscar_vagas_radar(*, termo, uf, regiao, modalidade, contrato, pagina=1, timeout=10):
+def buscar_vagas_radar(*, termo, uf, regiao, modalidade, contrato, senioridade="", pagina=1, timeout=10):
     if not isinstance(pagina, int) or isinstance(pagina, bool) or pagina < 1:
         raise ErroRadarEmpregos("A página solicitada é inválida.")
 
@@ -130,6 +130,7 @@ def buscar_vagas_radar(*, termo, uf, regiao, modalidade, contrato, pagina=1, tim
         "page": pagina,
         "limit": PAGE_SIZE,
         "sort": "relevancia" if consulta else "recentes",
+        "familia": "tecnologia",
     }
     if consulta:
         parametros["q"] = consulta
@@ -139,6 +140,8 @@ def buscar_vagas_radar(*, termo, uf, regiao, modalidade, contrato, pagina=1, tim
         parametros["modelo"] = modalidade
     if contrato:
         parametros["contrato"] = contrato
+    if senioridade:
+        parametros["senioridade"] = senioridade
 
     query = urlencode(parametros)
     chave_cache = "radar_jobs_v1_" + hashlib.sha256(query.encode("utf-8")).hexdigest()

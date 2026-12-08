@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.db.models import Prefetch
 from django.db import transaction
@@ -8,11 +10,13 @@ from django.contrib import messages
 from .forms import (
     BuscaVagasExternasForm, VagaForm, EmpresaForm, CandidaturaForm, NovaCandidaturaForm,
 )
-from .models import Empresa, Candidatura
+from .models import Empresa, Candidatura, VagaExternaSalva
 from usuario.models import Usuario
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.conf import settings
+from django.core import signing
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
 from .curriculo import ErroCurriculo, ErroOllama, extrair_texto_curriculo, melhorar_curriculo_ollama
@@ -20,8 +24,23 @@ from .radar_empregos import (
     ErroRadarEmpregos, buscar_vagas_radar, criar_links_busca,
 )
 
+
+_CAMPOS_VAGA_EXTERNA = (
+    "titulo", "empresa", "localizacao", "url", "modalidade_label",
+    "contrato_label", "salario_label", "fonte", "publicado_em",
+)
+_ASSINATURA_VAGA_EXTERNA = "vaga-externa-radar"
+
 @login_required
 def lista_vagas(request):
+    somente_salvas = request.GET.get("salvas") == "1"
+    if somente_salvas and request.GET.get("aba") == "externas":
+        return render(request, "vagas/vagas_externas_salvas.html", {
+            "somente_salvas": True,
+            "aba_externas": True,
+            "vagas_externas": VagaExternaSalva.objects.filter(user=request.user),
+        })
+
     # Obter o objeto Usuario do usuário logado
     try:
         usuario = Usuario.objects.get(user=request.user)
@@ -29,7 +48,6 @@ def lista_vagas(request):
         usuario = None
     
     # Filtrar vagas apenas das empresas do usuário logado
-    somente_salvas = request.GET.get("salvas") == "1"
     if usuario:
         vagas = Vaga.objects.filter(
             empresa__usuario=usuario
@@ -97,6 +115,7 @@ def explorar_vagas(request):
         "regiao": "",
         "modalidade": "",
         "contrato": "",
+        "senioridade": "",
     }
     links_busca = criar_links_busca(
         filtros["termo"], filtros["regiao"], filtros["uf"],
@@ -107,10 +126,33 @@ def explorar_vagas(request):
         except ErroRadarEmpregos as erro:
             erro_busca = str(erro)
         else:
-            vagas = resultado["vagas"]
+            vagas = [vaga.copy() for vaga in resultado["vagas"]]
             tem_proxima_pagina = resultado["tem_proxima_pagina"]
             total_vagas = resultado["total"]
             paginas = resultado["paginas"]
+
+    ids_validos = {
+        vaga["id"] for vaga in vagas
+        if isinstance(vaga.get("id"), str) and vaga["id"].isascii()
+        and vaga["id"].isdigit() and len(vaga["id"]) <= 19
+        and 0 < int(vaga["id"]) <= 9223372036854775807
+        and str(int(vaga["id"])) == vaga["id"]
+    }
+    ids_salvos = set(VagaExternaSalva.objects.filter(
+        user=request.user, radar_id__in=ids_validos,
+    ).values_list("radar_id", flat=True))
+    for vaga in vagas:
+        if vaga.get("id") not in ids_validos:
+            continue
+        vaga["salva"] = int(vaga["id"]) in ids_salvos
+        dados_vaga = {campo: vaga[campo] for campo in _CAMPOS_VAGA_EXTERNA}
+        if dados_vaga["publicado_em"] is not None:
+            dados_vaga["publicado_em"] = dados_vaga["publicado_em"].isoformat()
+        vaga["token_salvar"] = signing.dumps(
+            {"user": request.user.pk, "id": vaga["id"], "vaga": dados_vaga},
+            salt=_ASSINATURA_VAGA_EXTERNA,
+            compress=True,
+        )
 
     return render(request, "vagas/explorar_vagas.html", {
         "explorar": True,
@@ -128,6 +170,42 @@ def explorar_vagas(request):
         "erro_busca": erro_busca,
         "filtros_validos": filtros_validos,
     })
+
+
+@login_required
+@require_POST
+def salvar_vaga_externa(request, radar_id):
+    if radar_id < 1 or radar_id > 9223372036854775807:
+        return HttpResponseBadRequest("Identificador de vaga inválido.")
+
+    acao = request.POST.get("acao")
+    if acao == "salvar":
+        try:
+            dados = signing.loads(
+                request.POST.get("vaga", ""), salt=_ASSINATURA_VAGA_EXTERNA,
+                max_age=24 * 60 * 60,
+            )
+        except signing.BadSignature:
+            return HttpResponseBadRequest("Dados da vaga inválidos ou expirados. Atualize a busca e tente novamente.")
+        if dados.get("user") != request.user.pk or dados.get("id") != str(radar_id):
+            return HttpResponseBadRequest("Dados da vaga não correspondem à sua conta ou à vaga selecionada.")
+        VagaExternaSalva.objects.get_or_create(
+            user=request.user, radar_id=radar_id, defaults=dados["vaga"],
+        )
+    elif acao == "remover":
+        vaga = get_object_or_404(VagaExternaSalva, user=request.user, radar_id=radar_id)
+        vaga.delete()
+    else:
+        return HttpResponseBadRequest("Ação inválida.")
+
+    if request.POST.get("origem") == "salvas":
+        return redirect(f'{reverse("vagas:listar")}?salvas=1&aba=externas')
+    retorno = request.POST.get("retorno", "")
+    if url_has_allowed_host_and_scheme(retorno, allowed_hosts={request.get_host()}):
+        partes = urlsplit(retorno)
+        if not partes.netloc and partes.path == reverse("vagas:explorar"):
+            return redirect(retorno)
+    return redirect("vagas:explorar")
 
 
 @login_required

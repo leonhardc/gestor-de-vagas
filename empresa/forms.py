@@ -46,6 +46,17 @@ class BuscaVagasExternasForm(forms.Form):
         label="Vínculo",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
+    senioridade = forms.ChoiceField(
+        required=False,
+        choices=(
+            ("", "Todas as senioridades"),
+            ("júnior", "Júnior"),
+            ("pleno", "Pleno"),
+            ("sênior", "Sênior"),
+        ),
+        label="Senioridade",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
 
     def clean_uf(self):
         return self.cleaned_data["uf"].upper()

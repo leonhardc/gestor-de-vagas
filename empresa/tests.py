@@ -1,4 +1,6 @@
 from unittest.mock import patch
+from datetime import date
+from urllib.parse import quote
 
 from django.test import Client, TestCase
 from django.contrib.auth.models import User
@@ -6,7 +8,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from .constants import modelo_de_trabalho_choices, tipo_de_emprego_choices
-from .models import Candidatura, Empresa, Vaga
+from .models import Candidatura, Empresa, Vaga, VagaExternaSalva
 from usuario.models import Usuario
 
 
@@ -65,7 +67,7 @@ class ExplorarVagasTests(TestCase):
     def test_pagina_exibe_vagas_externas_links_e_filtros(self, buscar):
         buscar.return_value = {
             "vagas": [{
-                "id": "external-1",
+                "id": "123",
                 "titulo": "Desenvolvedor remoto",
                 "empresa": "Empresa externa",
                 "localizacao": "Campinas",
@@ -100,6 +102,7 @@ class ExplorarVagasTests(TestCase):
         self.assertContains(response, 'name="regiao"')
         self.assertContains(response, 'name="modalidade"')
         self.assertContains(response, 'name="contrato"')
+        self.assertContains(response, 'name="senioridade"')
         self.assertContains(response, "LinkedIn")
         self.assertContains(response, "Google Jobs")
         self.assertContains(response, "Indeed")
@@ -107,8 +110,9 @@ class ExplorarVagasTests(TestCase):
         self.assertContains(response, "Radar de Empregos")
         self.assertContains(response, "42")
         self.assertContains(response, "Próxima")
+        self.assertContains(response, "Salvar vaga")
         buscar.assert_called_once_with(
-            pagina=1, termo="", uf="", regiao="", modalidade="", contrato="",
+            pagina=1, termo="", uf="", regiao="", modalidade="", contrato="", senioridade="",
         )
 
     @patch("empresa.views.buscar_vagas_radar")
@@ -137,13 +141,13 @@ class ExplorarVagasTests(TestCase):
 
         response = self.client.get(reverse("vagas:explorar"), {
             "termo": "analista", "uf": "sp", "regiao": "Campinas",
-            "modalidade": "remoto", "contrato": "clt",
+            "modalidade": "remoto", "contrato": "clt", "senioridade": "pleno",
         })
 
         self.assertContains(response, "Analista de dados")
         buscar.assert_called_once_with(
             pagina=1, termo="analista", uf="SP", regiao="Campinas",
-            modalidade="remoto", contrato="clt",
+            modalidade="remoto", contrato="clt", senioridade="pleno",
         )
 
     @patch("empresa.views.buscar_vagas_radar")
@@ -171,8 +175,30 @@ class ExplorarVagasTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Vagas do Radar de Empregos")
         buscar.assert_called_once_with(
-            pagina=1, termo="", uf="", regiao="", modalidade="", contrato="",
+            pagina=1, termo="", uf="", regiao="", modalidade="", contrato="", senioridade="",
         )
+
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_senioridade_e_mantida_na_paginacao_e_valida_opcoes(self, buscar):
+        buscar.return_value = {
+            "vagas": [], "tem_proxima_pagina": True, "total": 90, "paginas": 3,
+        }
+        self.client.force_login(self.user)
+        url = reverse("vagas:explorar")
+
+        for senioridade in ("júnior", "pleno", "sênior"):
+            with self.subTest(senioridade=senioridade):
+                resposta = self.client.get(url, {"senioridade": senioridade, "pagina": 2})
+                self.assertEqual(resposta.context["form"].cleaned_data["senioridade"], senioridade)
+                self.assertEqual(buscar.call_args.kwargs["senioridade"], senioridade)
+                self.assertContains(resposta, f"senioridade={quote(senioridade)}", count=2)
+                self.assertContains(resposta, "Anterior")
+                self.assertContains(resposta, "Próxima")
+
+        buscar.reset_mock()
+        resposta = self.client.get(url, {"senioridade": "inválida"})
+        self.assertIn("senioridade", resposta.context["form"].errors)
+        buscar.assert_not_called()
 
 
 class VagasSalvasTests(TestCase):
@@ -251,6 +277,96 @@ class VagasSalvasTests(TestCase):
             self.client.post(self.url, {"acao": "salvar"}),
             f'{reverse("usuario:login")}?next={self.url}',
             fetch_redirect_response=False,
+        )
+
+
+class VagasExternasSalvasTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="candidato")
+        cls.outro_user = User.objects.create_user(username="outro")
+        cls.vaga = {
+            "id": "123",
+            "titulo": "Vaga pública Python",
+            "empresa": "Empresa externa",
+            "localizacao": "São Paulo",
+            "url": "https://example.com/vaga",
+            "modalidade_label": "Remoto",
+            "contrato_label": "CLT",
+            "salario_label": "",
+            "fonte": "example.com",
+            "publicado_em": date(2026, 12, 1),
+        }
+        cls.resultado = {
+            "vagas": [cls.vaga], "tem_proxima_pagina": False,
+            "total": 1, "paginas": 1,
+        }
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.url = reverse("vagas:salvar_externa", args=[123])
+        self.salvas = reverse("vagas:listar") + "?salvas=1&aba=externas"
+
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_salva_exibe_em_aba_separada_e_remove_sem_api(self, buscar):
+        buscar.return_value = self.resultado
+        busca_url = reverse("vagas:explorar") + "?termo=Python&pagina=2"
+        pagina = self.client.get(busca_url)
+        token = pagina.context["vagas_externas"][0]["token_salvar"]
+        self.assertContains(pagina, "Salvar vaga")
+        for _ in range(2):
+            resposta = self.client.post(self.url, {
+                "acao": "salvar", "vaga": token, "retorno": busca_url,
+            })
+            self.assertRedirects(resposta, busca_url, fetch_redirect_response=False)
+        self.assertEqual(VagaExternaSalva.objects.filter(user=self.user).count(), 1)
+
+        pagina = self.client.get(busca_url)
+        self.assertContains(pagina, "Remover dos salvos")
+        self.assertContains(pagina, 'aria-pressed="true"')
+        pagina = self.client.get(self.salvas)
+        self.assertContains(pagina, "Vaga pública Python")
+        self.assertContains(pagina, "https://example.com/vaga")
+        self.assertContains(pagina, "01/12/2026")
+        self.assertContains(pagina, "Salário: Não informado")
+        self.assertNotContains(self.client.get(reverse("vagas:listar") + "?salvas=1"), "Vaga pública Python")
+        buscar.reset_mock()
+        resposta = self.client.post(self.url, {"acao": "remover", "origem": "salvas"})
+        self.assertRedirects(resposta, self.salvas)
+        self.assertFalse(VagaExternaSalva.objects.filter(user=self.user).exists())
+        self.assertContains(self.client.get(self.salvas), "Nenhuma vaga externa salva ainda")
+        buscar.assert_not_called()
+
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_isola_usuarios_e_rejeita_assinatura_alterada(self, buscar):
+        buscar.return_value = self.resultado
+        token = self.client.get(reverse("vagas:explorar")).context["vagas_externas"][0]["token_salvar"]
+        self.assertEqual(self.client.post(self.url, {"acao": "salvar", "vaga": token + "x"}).status_code, 400)
+        outra_url = reverse("vagas:salvar_externa", args=[124])
+        self.assertEqual(self.client.post(outra_url, {"acao": "salvar", "vaga": token}).status_code, 400)
+        self.client.post(self.url, {"acao": "salvar", "vaga": token})
+        self.client.force_login(self.outro_user)
+        self.assertNotContains(self.client.get(self.salvas), "Vaga pública Python")
+        self.assertEqual(self.client.post(self.url, {"acao": "remover"}).status_code, 404)
+        self.assertEqual(self.client.post(self.url, {"acao": "salvar", "vaga": token}).status_code, 400)
+        self.assertTrue(VagaExternaSalva.objects.filter(user=self.user).exists())
+
+    @patch("empresa.views.buscar_vagas_radar")
+    def test_requer_post_csrf_e_retorno_local(self, buscar):
+        buscar.return_value = self.resultado
+        token = self.client.get(reverse("vagas:explorar")).context["vagas_externas"][0]["token_salvar"]
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        client_csrf = Client(enforce_csrf_checks=True)
+        client_csrf.force_login(self.user)
+        self.assertEqual(client_csrf.post(self.url, {"acao": "salvar", "vaga": token}).status_code, 403)
+        resposta = self.client.post(self.url, {
+            "acao": "salvar", "vaga": token, "retorno": "https://example.com/",
+        })
+        self.assertRedirects(resposta, reverse("vagas:explorar"), fetch_redirect_response=False)
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post(self.url, {"acao": "remover"}),
+            f'{reverse("usuario:login")}?next={self.url}', fetch_redirect_response=False,
         )
 
 

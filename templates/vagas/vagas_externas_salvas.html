@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Vagas externas salvas | VagaFlow{% endblock %}
+{% block breadcrumb %}Vagas salvas{% endblock %}
+
+{% block content %}
+<section class="welcome-section">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> SUAS OPORTUNIDADES</div>
+        <h1>Vagas salvas</h1>
+        <p class="welcome-subtitle">Acesse as vagas externas que você guardou.</p>
+    </div>
+</section>
+
+{% include "vagas/_abas_salvas.html" %}
+
+<section class="jobs-section">
+    <div class="section-heading">
+        <div>
+            <h2>Vagas externas</h2>
+            <p>As informações são uma cópia da vaga no momento em que foi salva.</p>
+        </div>
+        <span class="results-count"><strong>{{ vagas_externas|length }}</strong> vagas salvas</span>
+    </div>
+    <div class="job-list">
+        {% for vaga in vagas_externas %}
+            <article class="job-card">
+                <div class="job-card-top">
+                    <div class="company-logo"><i class="bi bi-buildings"></i></div>
+                    <div class="job-main-info">
+                        <div class="job-title-row"><h3>{{ vaga.titulo }}</h3></div>
+                        <div class="company-name">{{ vaga.empresa }}</div>
+                    </div>
+                </div>
+                <div class="job-meta">
+                    <span><i class="bi bi-geo-alt"></i>{{ vaga.localizacao }}</span>
+                    <span><i class="bi bi-laptop"></i>{{ vaga.modalidade_label }}</span>
+                    <span><i class="bi bi-briefcase"></i>{{ vaga.contrato_label }}</span>
+                    <span><i class="bi bi-cash-coin"></i>Salário: {{ vaga.salario_label|default:"Não informado" }}</span>
+                    {% if vaga.publicado_em %}
+                        <span><i class="bi bi-calendar3"></i>Publicada em {{ vaga.publicado_em|date:"d/m/Y" }}</span>
+                    {% endif %}
+                </div>
+                <div class="job-card-footer">
+                    <span class="job-date">Radar de Empregos · {{ vaga.fonte }}</span>
+                    <div class="job-card-actions">
+                        <form method="post" action="{% url 'vagas:salvar_externa' vaga.radar_id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="origem" value="salvas">
+                            <button type="submit" name="acao" value="remover" class="btn btn-outline-primary btn-sm job-action">
+                                <i class="bi bi-bookmark-x" aria-hidden="true"></i> Remover dos salvos
+                            </button>
+                        </form>
+                        <a href="{{ vaga.url }}" class="btn btn-outline-primary btn-sm job-action"
+                           target="_blank" rel="noopener noreferrer">Ver vaga original <i class="bi bi-arrow-up-right"></i></a>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="empty-state">
+                <div class="empty-icon"><i class="bi bi-bookmark"></i></div>
+                <h3>Nenhuma vaga externa salva ainda</h3>
+                <p>Salve oportunidades em Explorar vagas para encontrá-las aqui.</p>
+                <a href="{% url 'vagas:explorar' %}" class="btn btn-primary-custom">Explorar vagas</a>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

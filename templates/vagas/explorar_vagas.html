@@ -8,7 +8,7 @@
     <div>
         <div class="eyebrow"><span class="eyebrow-dot"></span> OPORTUNIDADES EXTERNAS</div>
         <h1>Explorar vagas</h1>
-        <p class="welcome-subtitle">Explore vagas públicas do Brasil ou abra buscas em outros sites.</p>
+        <p class="welcome-subtitle">Explore vagas de tecnologia ou abra buscas em outros sites.</p>
     </div>
 </section>
 
@@ -38,18 +38,24 @@
         {{ form.contrato }}
         {% for error in form.contrato.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
     </div>
+    <div class="external-filter-field">
+        {{ form.senioridade.label_tag }}
+        {{ form.senioridade }}
+        {% for error in form.senioridade.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+    </div>
     <div class="external-filter-actions">
-        <button type="submit" class="btn btn-primary-custom">
-            <i class="bi bi-search"></i> Buscar vagas
+        <button type="submit" class="btn btn-primary-custom external-filter-button">
+            <i class="bi bi-search" aria-hidden="true"></i> Buscar vagas
         </button>
-        <a href="{% url 'vagas:explorar' %}" class="btn btn-outline-primary btn-sm">Limpar filtros</a>
+        <a href="{% url 'vagas:explorar' %}" class="btn external-filter-button external-filter-clear">
+            <i class="bi bi-x-circle" aria-hidden="true"></i> Limpar filtros
+        </a>
     </div>
 </form>
 
 <p class="external-job-note">
-    Os resultados vêm do índice público do Radar de Empregos. O salário aparece somente quando informado
-    pela fonte; cada anúncio mantém o link para a vaga original. A API pode não incluir todas as vagas
-    publicadas no país.
+    A lista mostra vagas classificadas como tecnologia pelo Radar de Empregos. Outras categorias não são
+    incluídas. O salário aparece somente quando informado pela fonte; cada anúncio mantém o link original.
 </p>
 
 {% if erro_busca %}
@@ -60,7 +66,7 @@
     <div class="section-heading">
         <div>
             <h2>Pesquisar em outros sites</h2>
-            <p>Os links usam cargo e localização; confira os filtros disponíveis no site de destino.</p>
+            <p>Os links usam cargo e localização. Os resultados de outros sites não são filtrados pelo Radar.</p>
         </div>
     </div>
     <div class="external-site-links">
@@ -123,6 +129,19 @@
                         </a>
                     </span>
                     <div class="job-card-actions">
+                        {% if vaga.token_salvar %}
+                            <form method="post" action="{% url 'vagas:salvar_externa' vaga.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="retorno" value="{{ request.get_full_path }}">
+                                {% if not vaga.salva %}<input type="hidden" name="vaga" value="{{ vaga.token_salvar }}">{% endif %}
+                                <button type="submit" name="acao" value="{% if vaga.salva %}remover{% else %}salvar{% endif %}"
+                                        class="btn btn-outline-primary btn-sm job-action external-save-action"
+                                        aria-pressed="{% if vaga.salva %}true{% else %}false{% endif %}">
+                                    <i class="bi {% if vaga.salva %}bi-bookmark-check-fill{% else %}bi-bookmark-plus{% endif %}" aria-hidden="true"></i>
+                                    {% if vaga.salva %}Remover dos salvos{% else %}Salvar vaga{% endif %}
+                                </button>
+                            </form>
+                        {% endif %}
                         <a href="{{ vaga.url }}" class="btn btn-outline-primary btn-sm job-action"
                            target="_blank" rel="noopener noreferrer">
                             Ver vaga original <i class="bi bi-arrow-up-right"></i>
@@ -141,7 +160,7 @@
                     <p>Corrija os campos destacados e faça uma nova busca.</p>
                 {% else %}
                     <h3>Nenhuma vaga corresponde aos filtros</h3>
-                    <p>Tente outro cargo, cidade, UF ou filtro de modalidade e vínculo.</p>
+                    <p>Tente outro cargo, cidade, UF ou filtro de modalidade, vínculo e senioridade.</p>
                 {% endif %}
             </div>
         {% endfor %}
@@ -151,14 +170,14 @@
         <nav class="external-pagination" aria-label="Paginação das vagas externas">
             {% if pagina > 1 %}
                 <a class="btn btn-outline-primary btn-sm"
-                   href="?termo={{ form.termo.value|urlencode }}&uf={{ form.uf.value|urlencode }}&regiao={{ form.regiao.value|urlencode }}&modalidade={{ form.modalidade.value|urlencode }}&contrato={{ form.contrato.value|urlencode }}&pagina={{ pagina|add:'-1' }}">
+                   href="?termo={{ form.termo.value|urlencode }}&uf={{ form.uf.value|urlencode }}&regiao={{ form.regiao.value|urlencode }}&modalidade={{ form.modalidade.value|urlencode }}&contrato={{ form.contrato.value|urlencode }}&senioridade={{ form.senioridade.value|urlencode }}&pagina={{ pagina|add:'-1' }}">
                     Anterior
                 </a>
             {% endif %}
             <span>Página {{ pagina }}{% if paginas %} de {{ paginas }}{% endif %}</span>
             {% if tem_proxima_pagina %}
                 <a class="btn btn-outline-primary btn-sm"
-                   href="?termo={{ form.termo.value|urlencode }}&uf={{ form.uf.value|urlencode }}&regiao={{ form.regiao.value|urlencode }}&modalidade={{ form.modalidade.value|urlencode }}&contrato={{ form.contrato.value|urlencode }}&pagina={{ pagina|add:'1' }}">
+                   href="?termo={{ form.termo.value|urlencode }}&uf={{ form.uf.value|urlencode }}&regiao={{ form.regiao.value|urlencode }}&modalidade={{ form.modalidade.value|urlencode }}&contrato={{ form.contrato.value|urlencode }}&senioridade={{ form.senioridade.value|urlencode }}&pagina={{ pagina|add:'1' }}">
                     Próxima
                 </a>
             {% endif %}

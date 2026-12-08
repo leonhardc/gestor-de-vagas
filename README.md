@@ -9,7 +9,7 @@ o andamento de cada candidatura.
 
 - Cadastro de empresas e cadastro, edição e consulta de detalhes de vagas.
 - Busca por cargo ou empresa e filtros por modelo de trabalho e tipo de emprego.
-- Salvamento de vagas para acesso rápido no menu **Vagas salvas**.
+- Salvamento de vagas cadastradas e externas em abas separadas no menu **Vagas salvas**.
 - Registro de candidaturas com status **pendente**, **aprovado** ou
   **rejeitado**, além de notas editáveis.
 - Perfil profissional com biografia, escolaridade, links, habilidades, idiomas,
@@ -27,15 +27,20 @@ o andamento de cada candidatura.
   um modelo DeepSeek executado localmente pelo Ollama.
 
 **Explorar vagas** consulta a API pública do [Radar de Empregos](https://radardeempregos.com/docs),
-um índice de anúncios brasileiros sem autenticação. A busca unificada oferece
-filtros por cargo, cidade, UF, modalidade e vínculo; cada resultado mantém o
-link para o anúncio original. A API recomenda no máximo duas consultas por
+um índice de anúncios brasileiros sem autenticação. A lista inclui apenas
+anúncios classificados pelo Radar na categoria tecnologia; outras categorias,
+inclusive dados/BI, não são incluídas. A busca oferece filtros por cargo, cidade,
+UF, modalidade, vínculo e senioridade; cada resultado mantém o link para o
+anúncio original. A API recomenda no máximo duas consultas por
 segundo e informa o tempo de cache, respeitado pela aplicação. Salário ausente
 é exibido como não informado. Os links para LinkedIn, Google Jobs, Indeed e
-Glassdoor abrem resultados diretamente nos respectivos sites. O VagaFlow não
+Glassdoor abrem resultados diretamente nos respectivos sites e não aplicam o
+filtro de categoria do Radar. O VagaFlow não
 envia candidaturas. As candidaturas às vagas cadastradas na própria conta
 continuam sendo registros manuais. Cada usuário pode registrar uma candidatura
-por vaga.
+por vaga. As vagas externas salvas conservam uma cópia dos dados exibidos no
+momento do salvamento e um link para o anúncio original, que pode deixar de
+estar disponível.
 As notificações são geradas quando esses registros são salvos pelo Django;
 atualizações diretas no banco ou operações em lote não geram eventos. O sino
 é atualizado ao carregar ou atualizar uma página.

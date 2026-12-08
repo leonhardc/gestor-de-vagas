@@ -59,6 +59,7 @@ class RadarEmpregosApiTests(SimpleTestCase):
             "regiao": "Campinas",
             "modalidade": "remoto",
             "contrato": "clt",
+            "senioridade": "júnior",
             "pagina": 2,
         }
         resultado = buscar_vagas_radar(**argumentos)
@@ -81,9 +82,33 @@ class RadarEmpregosApiTests(SimpleTestCase):
         self.assertEqual(parametros["uf"], ["SP"])
         self.assertEqual(parametros["modelo"], ["remoto"])
         self.assertEqual(parametros["contrato"], ["clt"])
+        self.assertEqual(parametros["senioridade"], ["júnior"])
+        self.assertEqual(parametros["familia"], ["tecnologia"])
         self.assertEqual(parametros["page"], ["2"])
         self.assertEqual(parametros["limit"], ["30"])
         urlopen.assert_called_once()
+
+    @patch("empresa.radar_empregos.urlopen")
+    def test_cache_distingue_senioridade_e_omissao_do_filtro(self, urlopen):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = json.dumps({
+            "items": [], "total": 0, "pages": 0, "has_more": False, "cache_ttl_s": 30,
+        }).encode()
+        urlopen.return_value = response
+        filtros = {"termo": "", "uf": "", "regiao": "", "modalidade": "", "contrato": ""}
+
+        for senioridade in ("", "júnior", "pleno", "sênior"):
+            buscar_vagas_radar(**filtros, senioridade=senioridade)
+        buscar_vagas_radar(**filtros, senioridade="pleno")
+
+        self.assertEqual(urlopen.call_count, 4)
+        consultas = [parse_qs(urlsplit(call.args[0].full_url).query) for call in urlopen.call_args_list]
+        self.assertTrue(all(consulta.get("familia") == ["tecnologia"] for consulta in consultas))
+        self.assertNotIn("senioridade", consultas[0])
+        self.assertEqual([consulta["senioridade"][0] for consulta in consultas[1:]], [
+            "júnior", "pleno", "sênior",
+        ])
 
     def test_links_de_busca_escapam_consulta_e_usam_hosts_fixos(self):
         links = criar_links_busca("C# & Python", "São Paulo", "SP")
