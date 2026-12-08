@@ -20,17 +20,38 @@
 <section class="detail-card settings-card" id="perfil">
     <h2><i class="bi bi-person-vcard"></i> Perfil profissional</h2>
     <p>Atualize sua biografia, escolaridade e links profissionais.</p>
-    <p role="status">
-        {% if curriculo_cadastrado %}
-            Você já tem um currículo cadastrado no seu perfil.
-            <a href="{% url 'usuario:baixar_curriculo' %}">Baixar currículo</a>
-        {% else %}
-            Você ainda não cadastrou um currículo no seu perfil.
-        {% endif %}
-    </p>
+    
     <form method="post" enctype="multipart/form-data" class="application-form">
         {% csrf_token %}
+        
+        <div class="profile-picture-upload-section">
+            <label for="id_perfil-foto_perfil" class="profile-picture-label">
+                {% if form.instance.foto_perfil %}
+                    <img src="{{ form.instance.foto_perfil.url }}" alt="Foto de perfil atual" class="profile-image clickable-image">
+                    <div class="image-overlay">
+                        <i class="bi bi-camera-fill"></i>
+                        <span>Clique para trocar</span>
+                    </div>
+                {% else %}
+                    <div class="profile-image-placeholder">
+                        <i class="bi bi-image"></i>
+                        <span>Clique para adicionar foto</span>
+                    </div>
+                {% endif %}
+            </label>
+        </div>
+        
         {{ form|crispy }}
+        
+        <p role="status">
+            {% if curriculo_cadastrado %}
+                Você já tem um currículo cadastrado no seu perfil.
+                <a href="{% url 'usuario:baixar_curriculo' %}">Baixar currículo</a>
+            {% else %}
+                Você ainda não cadastrou um currículo no seu perfil.
+            {% endif %}
+        </p>
+        
         <button type="submit" class="btn btn-primary-custom">Salvar perfil</button>
     </form>
 </section>
@@ -77,4 +98,57 @@
         {% endfor %}
     </div>
 </section>
+
+{% block extra_js %}
+<script>
+    const fotoInput = document.getElementById('id_perfil-foto_perfil');
+    const profileLabel = document.querySelector('.profile-picture-label');
+    
+    if (fotoInput && profileLabel) {
+        // Adicionar event listener para preview da imagem
+        fotoInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Verificar se é uma imagem
+                if (!file.type.startsWith('image/')) {
+                    alert('Por favor, selecione um arquivo de imagem válido.');
+                    return;
+                }
+                
+                // Criar preview
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    // Encontrar a imagem existente ou criar uma nova
+                    let img = profileLabel.querySelector('.clickable-image');
+                    if (!img) {
+                        // Remover placeholder se existir
+                        const placeholder = profileLabel.querySelector('.profile-image-placeholder');
+                        if (placeholder) {
+                            placeholder.remove();
+                        }
+                        
+                        // Criar nova imagem
+                        img = document.createElement('img');
+                        img.className = 'profile-image clickable-image';
+                        img.alt = 'Foto de perfil';
+                        profileLabel.insertBefore(img, profileLabel.firstChild);
+                    }
+                    
+                    // Atualizar source da imagem
+                    img.src = event.target.result;
+                    
+                    // Garantir que o overlay existe
+                    if (!profileLabel.querySelector('.image-overlay')) {
+                        const overlay = document.createElement('div');
+                        overlay.className = 'image-overlay';
+                        overlay.innerHTML = '<i class="bi bi-camera-fill"></i><span>Clique para trocar</span>';
+                        profileLabel.appendChild(overlay);
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+</script>
+{% endblock %}
 {% endblock %}

@@ -76,7 +76,13 @@
                     {% if user.is_authenticated %}
                     <div class="user-profile-dropdown">
                         <button class="user-profile" aria-label="Menu do usuário" aria-expanded="false">
-                            <div class="avatar">{{ user.username|slice:":1"|upper }}</div>
+                            <div class="avatar">
+                                {% if user.usuario.foto_perfil %}
+                                    <img src="{{ user.usuario.foto_perfil.url }}" alt="Foto de perfil" class="avatar-image">
+                                {% else %}
+                                    {{ user.username|slice:":1"|upper }}
+                                {% endif %}
+                            </div>
                             <div class="user-info">
                                 <strong>{{ user.get_full_name|default:user.username }}</strong>
                                 <small>Minha conta</small>

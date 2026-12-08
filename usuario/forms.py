@@ -19,14 +19,16 @@ class ContaForm(forms.ModelForm):
 class PerfilForm(forms.ModelForm):
     class Meta:
         model = Usuario
-        fields = ["bio", "escolaridade", "linkedin", "github", "portfolio", "curriculum"]
+        fields = ["foto_perfil", "bio", "escolaridade", "linkedin", "github", "portfolio", "curriculum"]
         widgets = {
             "bio": forms.Textarea(attrs={"rows": 4}),
             "curriculum": forms.FileInput(attrs={"accept": ".pdf,.docx,.txt"}),
+            "foto_perfil": forms.FileInput(attrs={"accept": "image/*"}),
         }
-        labels = {"curriculum": "Currículo"}
+        labels = {"curriculum": "Currículo", "foto_perfil": "Foto de Perfil"}
         help_texts = {
             "curriculum": "PDF, DOCX ou TXT; máximo de 5 MB. O arquivo fica salvo no seu perfil.",
+            "foto_perfil": "Imagem em formato JPG, PNG ou GIF. Aparecerá no seu perfil.",
         }
 
     def __init__(self, *args, **kwargs):
@@ -45,6 +47,18 @@ class PerfilForm(forms.ModelForm):
         if arquivo.name.rsplit(".", 1)[-1].lower() not in {"pdf", "docx", "txt"}:
             raise forms.ValidationError("Envie o currículo em formato PDF, DOCX ou TXT.")
         return arquivo
+
+    def clean_foto_perfil(self):
+        foto = self.cleaned_data.get("foto_perfil")
+        if not foto:
+            return foto
+        # Máximo de 2 MB para imagem
+        if foto.size > 2 * 1024 * 1024:
+            raise forms.ValidationError("A foto de perfil deve ter no máximo 2 MB.")
+        # Aceitar apenas formatos de imagem comuns
+        if foto.name.rsplit(".", 1)[-1].lower() not in {"jpg", "jpeg", "png", "gif", "webp"}:
+            raise forms.ValidationError("Envie a foto de perfil em formato JPG, PNG, GIF ou WEBP.")
+        return foto
 
 
 class AparenciaForm(forms.ModelForm):
