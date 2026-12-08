@@ -55,9 +55,6 @@
                     <strong>Organize sua busca</strong>
                     <p>Acompanhe oportunidades e mantenha suas candidaturas em dia.</p>
                 </div>
-                <a class="nav-link{% if configuracoes_ativa %} active{% endif %}" href="{% url 'usuario:configuracoes' %}">
-                    <i class="bi bi-gear"></i><span>Configurações</span>
-                </a>
             </div>
         </aside>
 
@@ -76,14 +73,38 @@
                         <i class="bi bi-bell"></i>{% if notificacoes_nao_lidas %}<span class="notification-dot" aria-hidden="true"></span>{% endif %}
                     </a>
                     {% endif %}
-                    {% if user.is_authenticated %}<a class="user-profile" href="{% url 'usuario:minha_conta' %}" aria-label="Minha conta">{% else %}<div class="user-profile">{% endif %}
-                        <div class="avatar">{% if user.is_authenticated %}{{ user.username|slice:":1"|upper }}{% else %}U{% endif %}</div>
-                        <div class="user-info">
-                            <strong>{% if user.is_authenticated %}{{ user.get_full_name|default:user.username }}{% else %}Visitante{% endif %}</strong>
-                            <small>{% if user.is_authenticated %}Minha conta{% else %}Acesso público{% endif %}</small>
+                    {% if user.is_authenticated %}
+                    <div class="user-profile-dropdown">
+                        <button class="user-profile" aria-label="Menu do usuário" aria-expanded="false">
+                            <div class="avatar">{{ user.username|slice:":1"|upper }}</div>
+                            <div class="user-info">
+                                <strong>{{ user.get_full_name|default:user.username }}</strong>
+                                <small>Minha conta</small>
+                            </div>
+                            <i class="bi bi-chevron-right user-chevron"></i>
+                        </button>
+                        <div class="user-dropdown-menu">
+                            <a href="{% url 'usuario:minha_conta' %}" class="dropdown-item">
+                                <i class="bi bi-person-vcard"></i> Perfil profissional
+                            </a>
+                            <a href="{% url 'usuario:configuracoes' %}" class="dropdown-item">
+                                <i class="bi bi-gear"></i> Configurações
+                            </a>
+                            <hr class="dropdown-divider">
+                            <a href="{% url 'usuario:logout' %}" class="dropdown-item dropdown-logout">
+                                <i class="bi bi-box-arrow-right"></i> Deslogar
+                            </a>
                         </div>
-                        {% if user.is_authenticated %}<i class="bi bi-chevron-right user-chevron"></i>{% endif %}
-                    {% if user.is_authenticated %}</a>{% else %}</div>{% endif %}
+                    </div>
+                    {% else %}
+                    <div class="user-profile">
+                        <div class="avatar">U</div>
+                        <div class="user-info">
+                            <strong>Visitante</strong>
+                            <small>Acesso público</small>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             </header>
 
@@ -99,6 +120,40 @@
         const toggle = document.getElementById("sidebarToggle");
         if (toggle && sidebar) {
             toggle.addEventListener("click", () => sidebar.classList.toggle("sidebar-open"));
+        }
+
+        // User profile dropdown functionality
+        const userProfileDropdown = document.querySelector('.user-profile-dropdown');
+        if (userProfileDropdown) {
+            const button = userProfileDropdown.querySelector('.user-profile');
+            const menu = userProfileDropdown.querySelector('.user-dropdown-menu');
+            
+            // Toggle dropdown on button click
+            button.addEventListener('click', (e) => {
+                e.preventDefault();
+                menu.style.opacity = menu.style.opacity === '1' ? '0' : '1';
+                menu.style.visibility = menu.style.visibility === 'visible' ? 'hidden' : 'visible';
+                menu.style.transform = menu.style.transform === 'translateY(0px)' ? 'translateY(-10px)' : 'translateY(0px)';
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!userProfileDropdown.contains(e.target)) {
+                    menu.style.opacity = '0';
+                    menu.style.visibility = 'hidden';
+                    menu.style.transform = 'translateY(-10px)';
+                }
+            });
+
+            // Close dropdown when clicking a menu item
+            const menuItems = menu.querySelectorAll('.dropdown-item');
+            menuItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    menu.style.opacity = '0';
+                    menu.style.visibility = 'hidden';
+                    menu.style.transform = 'translateY(-10px)';
+                });
+            });
         }
     </script>
     {% block extra_js %}{% endblock %}
