@@ -24,24 +24,38 @@
     <form method="post" enctype="multipart/form-data" class="application-form">
         {% csrf_token %}
         
-        <div class="profile-picture-upload-section">
-            <label for="id_perfil-foto_perfil" class="profile-picture-label">
-                {% if form.instance.foto_perfil %}
-                    <img src="{{ form.instance.foto_perfil.url }}" alt="Foto de perfil atual" class="profile-image clickable-image">
-                    <div class="image-overlay">
-                        <i class="bi bi-camera-fill"></i>
-                        <span>Clique para trocar</span>
-                    </div>
-                {% else %}
-                    <div class="profile-image-placeholder">
-                        <i class="bi bi-image"></i>
-                        <span>Clique para adicionar foto</span>
-                    </div>
-                {% endif %}
-            </label>
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="profile-intro">
+            <div class="profile-picture-upload-section">
+                <label for="id_perfil-foto_perfil" class="profile-picture-label">
+                    {% if form.instance.foto_perfil %}
+                        <img src="{{ form.instance.foto_perfil.url }}" alt="Foto de perfil atual" class="profile-image clickable-image">
+                        <div class="image-overlay">
+                            <i class="bi bi-camera-fill"></i>
+                            <span>Clique para trocar</span>
+                        </div>
+                    {% else %}
+                        <div class="profile-image-placeholder">
+                            <i class="bi bi-image"></i>
+                            <span>Clique para adicionar foto</span>
+                        </div>
+                    {% endif %}
+                </label>
+                {{ form.foto_perfil|as_crispy_field }}
+            </div>
+            <div class="profile-bio">
+                {{ form.bio|as_crispy_field }}
+            </div>
         </div>
         
-        {{ form|crispy }}
+        {% for field in form %}
+            {% if field.name != "foto_perfil" and field.name != "bio" %}
+                {{ field|as_crispy_field }}
+            {% endif %}
+        {% endfor %}
         
         <p role="status">
             {% if curriculo_cadastrado %}

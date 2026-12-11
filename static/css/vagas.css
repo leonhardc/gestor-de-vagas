@@ -377,8 +377,30 @@ html[data-theme="escuro"] .dropdown-divider {
 }
 
 /* Profile Picture Upload Section */
+.profile-intro {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.profile-bio { min-width: 0; }
+.profile-bio .form-label,
+.profile-picture-upload-section .form-label { display: block; line-height: 18px; margin-bottom: 8px; }
+.profile-bio textarea { height: 160px; }
+
 .profile-picture-upload-section {
-    margin-bottom: 32px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-bottom: 1rem;
+}
+
+.profile-picture-upload-section > .mb-3 { display: contents; }
+.profile-picture-upload-section .form-label { order: -1; text-align: center; }
+
+@media (max-width: 575px) {
+    .profile-intro { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 
 #id_perfil-foto_perfil {

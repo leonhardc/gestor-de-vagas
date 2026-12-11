@@ -71,6 +71,18 @@ class ConfiguracoesTests(TestCase):
         self.perfil.refresh_from_db()
         self.assertFalse(self.perfil.linkedin)
 
+    def test_perfil_exibe_campos_e_erro_de_foto(self):
+        response = self.client.post(self.conta_url, {
+            "perfil-bio": "Minha biografia",
+            "perfil-foto_perfil": SimpleUploadedFile("foto.txt", b"arquivo"),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="perfil-foto_perfil"', count=1)
+        self.assertContains(response, 'name="perfil-bio"', count=1)
+        self.assertContains(response, 'name="perfil-escolaridade"', count=1)
+        self.assertContains(response, "Minha biografia")
+        self.assertContains(response, "Envie uma imagem válida")
+
     def test_upload_de_curriculo_no_perfil(self):
         with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
             response = self.client.post(self.conta_url, {
